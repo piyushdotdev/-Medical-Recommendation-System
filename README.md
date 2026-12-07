@@ -1,8 +1,20 @@
 # MediTrack AI — Clinical NLP, ML & Deep Learning Triage System
 
-An explainable **Clinical Triage & Differential Symptom Analyzer** built with **spaCy Clinical NLP**, a **scikit-learn Classical ML Ensemble**, and a **PyTorch Dual-Branch BiGRU-Attention Network (`ClinicalAttentionNet`)** served through a secure Flask web application.
+**Live App:** [https://meditrack-triage.embarko.app](https://meditrack-triage.embarko.app)
+
+An explainable **Clinical Triage & Differential Symptom Analyzer** built with **spaCy Clinical NLP**, a **scikit-learn Classical ML Ensemble**, and a **PyTorch Dual-Branch BiGRU-Attention Network (`ClinicalAttentionNet`, exported to Pure-NumPy inference weights)** served through a secure Flask web application with Local + Google OAuth 2.0 authentication.
 
 > **Disclaimer:** This project is an educational AI/ML/DL engineering showcase and clinical decision-support prototype. It is **not** a medical device or a substitute for licensed medical diagnosis or emergency care.
+
+---
+
+## Preview
+
+### Landing Page & Authentication
+![MediTrack Home Page](docs/home-preview.png)
+
+### Clinical Triage, Medication & Dosage Reference, and Differential Analysis
+![MediTrack Triage Dashboard](docs/dashboard-preview.png)
 
 ---
 
@@ -30,43 +42,44 @@ An explainable **Clinical Triage & Differential Symptom Analyzer** built with **
 
 ## Dataset Curation & Benchmarks (`data/curate_dataset.py`, `train_models.py`)
 
-- Unified `final_optimized_medical_dataset.csv` and `symtoms_df.csv` into **48 canonical conditions** and **135 canonical symptoms** (`data/clinical_knowledge_base.csv`), removing 19 duplicate rows and fixing shifted-row/pediatric-dosage CSV defects.
-- Evaluated on a **template-disjoint, lay-synonym-disjoint, typo-augmented test set** (480 unseen clinical vignettes across 48 classes):
+- Unified `final_optimized_medical_dataset.csv` and `symtoms_df.csv` into **49 canonical conditions** and **136 canonical symptoms** (`data/clinical_knowledge_base.csv`), removing duplicate rows, fixing shifted-row/pediatric-dosage CSV defects, and expanding coverage for postural & clinical conditions.
+- Evaluated on a **template-disjoint, lay-synonym-disjoint, typo-augmented test set** (490 unseen clinical vignettes across 49 classes):
 
 | Model | Accuracy (%) | Macro-F1 (%) | Top-3 Accuracy (%) | Negation Stress-Test |
 | :--- | :---: | :---: | :---: | :---: |
-| Legacy Char-NGram Cosine Baseline | 42.50% | 40.15% | 55.00% | 80.0% |
-| Random Forest (300 trees) | 79.79% | 79.86% | 95.83% | — |
-| PyTorch `ClinicalAttentionNet` (DL) | 85.42% | 85.63% | 96.88% | 100.0% |
-| Calibrated LinearSVC | 86.25% | 86.26% | 96.46% | — |
-| Classical ML Ensemble | 87.29% | 87.42% | 98.12% | 100.0% |
-| **Hybrid NLP + ML + DL Stack** | **86.88%** | **87.00%** | **97.71%** | **100.0%** |
-| Logistic Regression (TF-IDF + Clinical) | 88.75% | 88.85% | 98.12% | — |
+| Legacy Char-NGram Cosine Baseline | 45.10% | 41.66% | 57.76% | 80.0% |
+| Random Forest (300 trees) | 70.61% | 73.46% | 86.94% | — |
+| PyTorch `ClinicalAttentionNet` (DL) | 86.33% | 86.36% | 97.14% | 100.0% |
+| Calibrated LinearSVC | 86.94% | 87.28% | 97.55% | — |
+| Logistic Regression (TF-IDF + Clinical) | 88.37% | 88.36% | 98.16% | — |
+| Classical ML Ensemble | 88.37% | 88.49% | 97.96% | 100.0% |
+| **Hybrid NLP + ML + DL Stack** | **87.76%** | **87.82%** | **97.76%** | **100.0%** |
 
 ---
 
 ## Running Locally & Live
 
+- **Live hosted app:** [https://meditrack-triage.embarko.app](https://meditrack-triage.embarko.app)
+
 ```bash
 pip install -r requirements.txt
-python -m spacy download en_core_web_sm
 python train_models.py
-python -m unittest -v tests.test_app
-python app.py
+python -m unittest -v tests.test_app tests.test_clinical_stress
+python main.py
 ```
 
-Open `http://127.0.0.1:5000` and click **Try Demo Patient →** (or register your own profile).
+Copy `.env.example` to `.env` if you want to enable Google OAuth 2.0 locally (`GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`), then open `http://127.0.0.1:5000` and click **Try Instant Demo →** (or register your own profile).
 
 ---
 
 ## Project Structure
 
-- `app.py` — Secure Flask server with CSRF protection, triage API, history, feedback, and health endpoints
+- `main.py` / `app.py` — Production entrypoint & secure Flask server with CSRF protection, Google OAuth 2.0, triage API, history, feedback, and health endpoints
 - `models.py` / `forms.py` — SQLAlchemy models (`User`, `TriageHistory`, `Feedback`) & WTForms validators
 - `data/curate_dataset.py` — Dataset cleaning, deduplication, and unification pipeline
-- `ml_engine/nlp_pipeline.py` — spaCy + NegEx + lay-synonym + typo-correction NLP extractor
+- `ml_engine/nlp_pipeline.py` — NegEx + lay-synonym + typo-correction NLP extractor
 - `ml_engine/ml_models.py` — TF-IDF + Structured Classical ML Ensemble & Baseline
-- `ml_engine/dl_model.py` — PyTorch `ClinicalAttentionNet` with temperature scaling & explainability
-- `ml_engine/triage_engine.py` — Hybrid inference, red-flag triage, follow-up questions & safety guardrails
+- `ml_engine/dl_model.py` — PyTorch `ClinicalAttentionNet` with temperature scaling, NumPy runtime weights & explainability
+- `ml_engine/triage_engine.py` — Hybrid inference, red-flag triage, humanized dosage guidance, batch follow-up questions & safety guardrails
 - `train_models.py` — Leak-free training, calibration, and benchmarking script
-- `tests/test_app.py` — Automated NLP, ML/DL, safety, and Flask integration test suite
+- `tests/test_app.py` & `tests/test_clinical_stress.py` — Automated NLP, ML/DL, safety, OAuth, and clinical stress-test suites
