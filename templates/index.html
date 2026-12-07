@@ -3,343 +3,577 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login & Register</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <title>MediTrack — Smart Symptom Checker &amp; Health Guide</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <style>
+        :root {
+            --teal: #0d9488;
+            --sky: #0284c7;
+            --ink: #0f172a;
+            --slate: #475569;
+        }
+        * { box-sizing: border-box; }
         body {
             margin: 0;
-            padding: 0;
-            height: 100vh;
+            min-height: 100vh;
+            font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
+            background: radial-gradient(circle at 15% 20%, #ccfbf1 0%, #e0f2fe 45%, #f8fafc 100%);
+            color: var(--ink);
             display: flex;
             align-items: center;
-            background: linear-gradient(to right, #00c6ff, #0072ff);
-        }
-        .split-container {
-            display: flex;
-            width: 100%;
-            height: 100vh;
-        }
-        .left-side {
-            flex: 1;
-            background: url('https://media.istockphoto.com/id/1438359984/vector/office-fun-abstract-concept-vector-illustration.jpg?s=612x612&w=0&k=20&c=6aXyMR0AbzIL0Qyis1Hj4D2Cf5Etk8_46BwehklV_Us=') no-repeat center center;
-            background-size: cover;
-            display: flex;
             justify-content: center;
-            align-items: center;
-            color: white;
-            text-align: center;
-            padding: 20px;
+            padding: 24px;
+            overflow-x: hidden;
         }
-        .left-side h1 {
-            font-size: 36px;
-            font-weight: bold;
-            margin-bottom: 20px;
-        }
-        .left-side p {
-            font-size: 18px;
-        }
-        .right-side {
-            flex: 1;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background: rgba(255, 255, 255, 0.9);
-        }
-        .card {
-            border-radius: 15px;
-            box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.2);
-            width: 80%;
-            max-width: 500px;
-        }
-        .btn-primary {
-            background-color: #0072ff;
-            border: none;
-        }
-        .btn-primary:hover {
-            background-color: #0056d2;
-        }
-        .nav-tabs .nav-link {
-            color: #0072ff;
-        }
-        .nav-tabs .nav-link.active {
-            color: #0072ff;
-            border-bottom: 2px solid #0072ff;
-        }
-        .loading-spinner {
-            display: none;
-            width: 20px;
-            height: 20px;
-            border: 3px solid rgba(255,255,255,.3);
+        .bg-orb {
+            position: fixed;
             border-radius: 50%;
-            border-top-color: #fff;
-            animation: spin 1s ease-in-out infinite;
-            margin-left: 10px;
+            filter: blur(75px);
+            opacity: 0.45;
+            z-index: 0;
+            animation: floatOrb 10s ease-in-out infinite alternate;
         }
-        @keyframes spin {
-            to { transform: rotate(360deg); }
+        .orb-1 { width: 350px; height: 350px; background: #5eead4; top: -60px; left: -60px; }
+        .orb-2 { width: 400px; height: 400px; background: #7dd3fc; bottom: -80px; right: -60px; animation-delay: 2.2s; }
+
+        @keyframes floatOrb {
+            from { transform: translate(0, 0) scale(1); }
+            to { transform: translate(28px, -22px) scale(1.09); }
         }
-        .error-message {
-            color: #dc3545;
-            font-size: 0.875em;
-            margin-top: 0.25rem;
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes slideInLeft {
+            from { opacity: 0; transform: translateX(-22px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes pulseBeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.10); }
+        }
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        @keyframes ecgDraw {
+            0% { stroke-dashoffset: 260; opacity: 0.35; }
+            50% { stroke-dashoffset: 0; opacity: 1; }
+            100% { stroke-dashoffset: -260; opacity: 0.35; }
+        }
+        @keyframes liveDot {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(110, 231, 183, 0.7); }
+            50% { transform: scale(1.15); box-shadow: 0 0 0 8px rgba(110, 231, 183, 0); }
+        }
+        @keyframes floatCard {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-4px); }
+        }
+
+        .landing-card {
+            position: relative;
+            z-index: 1;
+            max-width: 1120px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.90);
+            backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.95);
+            border-radius: 28px;
+            box-shadow: 0 24px 70px rgba(15, 23, 42, 0.11);
+            display: grid;
+            grid-template-columns: 1.12fr 0.98fr;
+            overflow: hidden;
+            animation: fadeSlideUp 0.6s cubic-bezier(.2,.8,.2,1) both;
+        }
+        .hero-side {
+            position: relative;
+            padding: 42px 40px;
+            background: linear-gradient(135deg, #0f766e, #0d9488, #0284c7, #0f766e);
+            background-size: 240% 240%;
+            animation: gradientShift 14s ease infinite;
+            color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+        }
+        .hero-glow {
+            position: absolute;
+            width: 260px;
+            height: 260px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,0.18) 0%, transparent 70%);
+            top: -50px;
+            right: -50px;
+            pointer-events: none;
+            animation: floatOrb 8s ease-in-out infinite alternate;
+        }
+        .hero-top-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .logo-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 800;
+            font-size: 1.35rem;
+            letter-spacing: -0.02em;
+        }
+        .logo-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.22);
+            display: grid;
+            place-items: center;
+            animation: pulseBeat 2.6s ease-in-out infinite;
+        }
+        .ecg-svg path {
+            stroke-dasharray: 260;
+            animation: ecgDraw 3.2s linear infinite;
+        }
+        .hero-anim-1 { animation: slideInLeft 0.55s cubic-bezier(.2,.8,.2,1) 0.08s both; }
+        .hero-anim-2 { animation: slideInLeft 0.55s cubic-bezier(.2,.8,.2,1) 0.16s both; }
+        .hero-anim-3 { animation: slideInLeft 0.55s cubic-bezier(.2,.8,.2,1) 0.24s both; }
+        .hero-anim-4 { animation: slideInLeft 0.55s cubic-bezier(.2,.8,.2,1) 0.34s both; }
+        .hero-anim-5 { animation: slideInLeft 0.55s cubic-bezier(.2,.8,.2,1) 0.44s both; }
+
+        .hero-side h1 {
+            font-size: 2.25rem;
+            font-weight: 800;
+            line-height: 1.15;
+            letter-spacing: -0.03em;
+            margin: 20px 0 12px;
+        }
+        .hero-sub {
+            font-size: 0.99rem;
+            color: rgba(255, 255, 255, 0.90);
+            line-height: 1.58;
+        }
+        .benefit-stack {
+            display: grid;
+            gap: 11px;
+            margin: 22px 0;
+        }
+        .benefit-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            background: rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            border-radius: 16px;
+            padding: 12px 15px;
+            transition: transform 0.24s cubic-bezier(.2,.8,.2,1), background 0.24s ease, box-shadow 0.24s ease;
+        }
+        .benefit-item:hover {
+            transform: translateX(6px) scale(1.01);
+            background: rgba(255, 255, 255, 0.22);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+        }
+        .benefit-emoji { font-size: 1.35rem; line-height: 1.2; }
+        .benefit-item strong { display: block; font-size: 0.95rem; }
+        .benefit-item span { font-size: 0.85rem; color: rgba(255, 255, 255, 0.88); }
+
+        /* Live Animated Demo Ticker Card on Left Panel */
+        .live-ticker-card {
+            background: rgba(15, 23, 42, 0.30);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            border-radius: 18px;
+            padding: 14px 16px;
+            backdrop-filter: blur(10px);
+            animation: floatCard 4.5s ease-in-out infinite;
+        }
+        .live-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #6ee7b7;
+            display: inline-block;
+            animation: liveDot 1.8s infinite;
+        }
+        .ticker-body {
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+        .ticker-body.fading {
+            opacity: 0;
+            transform: translateY(6px);
+        }
+
+        .auth-side {
+            padding: 36px 38px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            background: #ffffff;
+        }
+        .google-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            width: 100%;
+            padding: 11px 16px;
+            border-radius: 14px;
+            border: 1.5px solid #cbd5e1;
+            background: #ffffff;
+            color: #0f172a;
+            font-weight: 700;
+            font-size: 0.95rem;
+            text-decoration: none;
+            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+        }
+        .google-btn:hover {
+            color: #0f172a;
+            border-color: #94a3b8;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+        }
+        .divider-line {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #94a3b8;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin: 16px 0;
+        }
+        .divider-line::before, .divider-line::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: #e2e8f0;
+        }
+        .instant-box {
+            background: linear-gradient(135deg, #f0fdfa 0%, #e0f2fe 100%);
+            border: 1px solid #99f6e4;
+            border-radius: 16px;
+            padding: 12px 16px;
+            margin-top: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .btn-teal {
+            background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            font-weight: 700;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .btn-teal:hover {
+            color: #ffffff;
+            transform: translateY(-1px);
+            box-shadow: 0 10px 24px rgba(13, 148, 136, 0.28);
+        }
+        .nav-pills .nav-link { border-radius: 12px; font-weight: 600; color: var(--slate); }
+        .nav-pills .nav-link.active { background: #0f172a; color: #ffffff; }
+        .form-control, .form-select {
+            border-radius: 12px;
+            padding: 9px 13px;
+            border: 1px solid #cbd5e1;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: var(--teal);
+            box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.12);
+        }
+        @media (max-width: 880px) {
+            .landing-card { grid-template-columns: 1fr; }
+            .hero-side, .auth-side { padding: 28px 24px; }
+            .hero-side h1 { font-size: 1.85rem; }
         }
     </style>
 </head>
 <body>
-    <div class="split-container">
-        <!-- Left Side with Background Image and Text -->
-        <div class="left-side">
-            <div>
-                <h1>MediTrack</h1>
-                <p>Discover the power of personalized health insights and seamless tracking with MediTrack.</p>
+<div class="bg-orb orb-1"></div>
+<div class="bg-orb orb-2"></div>
+
+<div class="landing-card">
+    <div class="hero-side">
+        <div class="hero-glow"></div>
+        <div>
+            <div class="hero-top-row">
+                <div class="logo-row">
+                    <div class="logo-icon">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                        </svg>
+                    </div>
+                    <span>MediTrack</span>
+                </div>
+                <svg class="ecg-svg" width="120" height="32" viewBox="0 0 120 32" fill="none">
+                    <path d="M2 16 H26 L34 6 L42 26 L50 12 L56 16 H84 L90 8 L96 24 L102 16 H118" stroke="rgba(255,255,255,0.85)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+
+            <h1 class="hero-anim-1">Understand your symptoms in seconds.</h1>
+            <p class="hero-sub hero-anim-2">
+                Tell us how you feel in everyday words. Get clear guidance on what might be going on, whether you should see a doctor soon, and personalized safety checks.
+            </p>
+
+            <div class="benefit-stack">
+                <div class="benefit-item hero-anim-3">
+                    <div class="benefit-emoji">💬</div>
+                    <div>
+                        <strong>Speak or type naturally</strong>
+                        <span>Everyday phrases like "heavy breathing" or quick typos work effortlessly.</span>
+                    </div>
+                </div>
+                <div class="benefit-item hero-anim-4">
+                    <div class="benefit-emoji">🛡️</div>
+                    <div>
+                        <strong>Personalized safety &amp; allergy checks</strong>
+                        <span>Saves your real health profile to flag allergies, age dosing, and urgent signs.</span>
+                    </div>
+                </div>
+                <div class="benefit-item hero-anim-5">
+                    <div class="benefit-emoji">🩺</div>
+                    <div>
+                        <strong>Answer follow-ups at your pace</strong>
+                        <span>Select your answers together in one go — zero annoying page jumps.</span>
+                    </div>
+                </div>
             </div>
         </div>
 
-        <!-- Right Side with Login/Register Form -->
-        <div class="right-side">
-            <div class="card p-4">
-                <h2 class="text-center text-primary">Medical Recommendation System</h2>
-                
-                <!-- Flash Messages -->
-                <div id="flashMessages" class="mb-3">
-                    {% with messages = get_flashed_messages(with_categories=true) %}
-                        {% if messages %}
-                            {% for category, message in messages %}
-                                <div class="alert alert-{{ category }} alert-dismissible fade show">
-                                    {{ message }}
-                                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                                </div>
-                            {% endfor %}
-                        {% endif %}
-                    {% endwith %}
+        <div>
+            <div class="live-ticker-card mb-2">
+                <div class="d-flex align-items-center gap-2 mb-1 small fw-bold" style="color: #a7f3d0;">
+                    <span class="live-dot"></span>
+                    <span>LIVE EXAMPLE PREVIEW</span>
                 </div>
-                
-                <ul class="nav nav-tabs" id="authTabs" role="tablist">
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link active" id="login-tab" data-bs-toggle="tab" data-bs-target="#login" type="button" role="tab">Login</button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="register-tab" data-bs-toggle="tab" data-bs-target="#register" type="button" role="tab">Register</button>
-                    </li>
-                </ul>
-                <div class="tab-content mt-3">
-                    <!-- Login Tab -->
-                    <div class="tab-pane fade show active" id="login" role="tabpanel">
-                        <form id="loginForm" action="/login" method="POST">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <div class="mb-3">
-                                <label class="form-label">Username</label>
-                                <input type="text" name="username" class="form-control" required>
-                                <div class="error-message" id="usernameError"></div>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Password</label>
-                                <input type="password" name="password" class="form-control" required>
-                                <div class="error-message" id="passwordError"></div>
-                            </div>
-                            <button type="submit" class="btn btn-primary w-100">
-                                <span class="submit-text">Login</span>
-                                <div class="loading-spinner"></div>
-                            </button>
-                            <div class="text-center mt-2">
-                                <a href="#" data-bs-toggle="modal" data-bs-target="#forgotPasswordModal">Forgot Password?</a>
-                            </div>
-                        </form>
-                    </div>
-
-                    <!-- Register Tab -->
-                    <div class="tab-pane fade" id="register" role="tabpanel">
-                        <form id="registerForm" action="/register" method="POST">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <div class="mb-3">
-                                <label class="form-label">Username</label>
-                                <input type="text" name="username" class="form-control" required>
-                                <div class="error-message" id="regUsernameError"></div>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Password</label>
-                                <input type="password" name="password" class="form-control" required>
-                                <div class="error-message" id="regPasswordError"></div>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Age</label>
-                                <input type="number" name="age" class="form-control" required min="1" max="120">
-                                <div class="error-message" id="ageError"></div>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Height (cm)</label>
-                                <input type="number" name="height" class="form-control" required min="50" max="250">
-                                <div class="error-message" id="heightError"></div>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Weight (kg)</label>
-                                <input type="number" name="weight" class="form-control" required min="1" max="300">
-                                <div class="error-message" id="weightError"></div>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Gender</label>
-                                <select name="gender" class="form-select" required>
-                                    <option value="male">Male</option>
-                                    <option value="female">Female</option>
-                                    <option value="other">Other</option>
-                                </select>
-                            </div>
-                            <button type="submit" class="btn btn-success w-100">
-                                <span class="submit-text">Register</span>
-                                <div class="loading-spinner"></div>
-                            </button>
-                        </form>
-                    </div>
+                <div id="tickerBody" class="ticker-body">
+                    <div class="small fw-semibold" id="tickerInput">"I've had a throbbing headache, no fever"</div>
+                    <div class="small" style="color: rgba(255,255,255,0.82);" id="tickerResult">→ Migraine · Fever ruled out · Routine self-care</div>
                 </div>
+            </div>
+            <div class="small" style="color: rgba(255,255,255,0.75); font-size: 0.78rem;">
+                For informational guidance only — always seek professional medical care for emergencies.
             </div>
         </div>
     </div>
 
-    <!-- Forgot Password Modal -->
-    <div class="modal fade" id="forgotPasswordModal" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Forgot Password</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <form id="forgotPasswordForm">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <div class="mb-3">
-                            <label class="form-label">Username</label>
-                            <input type="text" name="username" class="form-control" required>
-                            <div class="error-message" id="forgotUsernameError"></div>
+    <div class="auth-side">
+        <div id="flashMessages" class="mb-2">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }} alert-dismissible fade show rounded-3 small">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                         </div>
-                        <button type="submit" class="btn btn-primary w-100">
-                            <span class="submit-text">Submit</span>
-                            <div class="loading-spinner"></div>
-                        </button>
-                    </form>
-                </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+        </div>
+
+        <a href="{{ url_for('google_login') }}" class="google-btn">
+            <svg width="20" height="20" viewBox="0 0 48 48">
+                <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/>
+                <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+                <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.3 0-9.7-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/>
+                <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.2-4.1 5.6l6.2 5.2C36.9 39.3 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/>
+            </svg>
+            <span>Continue with Google</span>
+            {% if not google_enabled %}
+            <span class="badge bg-light text-muted border ms-1" style="font-size:0.7rem;">Setup .env</span>
+            {% endif %}
+        </a>
+
+        <div class="divider-line">OR USE EMAIL / ACCOUNT</div>
+
+        <ul class="nav nav-pills nav-fill bg-light p-1 rounded-4 mb-3" id="authTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" id="login-tab" data-bs-toggle="tab" data-bs-target="#login" type="button" role="tab">Sign In</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" id="register-tab" data-bs-toggle="tab" data-bs-target="#register" type="button" role="tab">Create Account</button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+            <div class="tab-pane fade show active" id="login" role="tabpanel">
+                <form id="loginForm" action="{{ url_for('login') }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Username or Email</label>
+                        <input type="text" name="username" class="form-control" placeholder="you@example.com or username" required autocomplete="username">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Password</label>
+                        <input type="password" name="password" class="form-control" placeholder="Enter your password" required autocomplete="current-password">
+                    </div>
+                    <button type="submit" class="btn btn-dark w-100 py-2 rounded-3 fw-semibold">Sign In</button>
+                </form>
+            </div>
+
+            <div class="tab-pane fade" id="register" role="tabpanel">
+                <form id="registerForm" action="{{ url_for('register') }}" method="POST">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="row g-2">
+                        <div class="col-md-6 mb-1">
+                            <label class="form-label small fw-semibold">Full Name</label>
+                            <input type="text" name="full_name" class="form-control" placeholder="e.g. Priya Sharma">
+                        </div>
+                        <div class="col-md-6 mb-1">
+                            <label class="form-label small fw-semibold">Email</label>
+                            <input type="email" name="email" class="form-control" placeholder="you@example.com">
+                        </div>
+                        <div class="col-md-6 mb-1">
+                            <label class="form-label small fw-semibold">Username</label>
+                            <input type="text" name="username" class="form-control" required minlength="3" maxlength="50">
+                        </div>
+                        <div class="col-md-6 mb-1">
+                            <label class="form-label small fw-semibold">Password</label>
+                            <input type="password" name="password" class="form-control" required minlength="6">
+                        </div>
+                        <div class="col-md-4 mb-1">
+                            <label class="form-label small fw-semibold">Age</label>
+                            <input type="number" name="age" class="form-control" required min="1" max="120" value="28">
+                        </div>
+                        <div class="col-md-4 mb-1">
+                            <label class="form-label small fw-semibold">Height (cm)</label>
+                            <input type="number" name="height" class="form-control" min="30" max="260" value="170">
+                        </div>
+                        <div class="col-md-4 mb-1">
+                            <label class="form-label small fw-semibold">Weight (kg)</label>
+                            <input type="number" name="weight" class="form-control" min="1" max="350" value="70">
+                        </div>
+                        <div class="col-12 mb-2">
+                            <label class="form-label small fw-semibold">Gender</label>
+                            <select name="gender" class="form-select" required>
+                                <option value="male">Male</option>
+                                <option value="female">Female</option>
+                                <option value="other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-teal w-100 py-2 fw-semibold">Create Free Account</button>
+                </form>
             </div>
         </div>
+
+        <div class="instant-box">
+            <div>
+                <div class="fw-bold small" style="color: #0f766e;">Just want to preview?</div>
+                <div class="text-muted" style="font-size: 0.78rem;">Try with a sample patient profile</div>
+            </div>
+            <button id="demoLoginBtn" type="button" class="btn btn-teal btn-sm px-3 py-2">
+                Try Instant Demo →
+            </button>
+        </div>
     </div>
+</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        // Handle form submissions with loading spinners
-        function setupForm(formId, endpoint) {
-            const form = document.getElementById(formId);
-            const submitBtn = form.querySelector('button[type="submit"]');
-            const submitText = submitBtn.querySelector('.submit-text');
-            const spinner = submitBtn.querySelector('.loading-spinner');
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const csrfToken = document.querySelector('input[name="csrf_token"]').value;
 
-            form.addEventListener('submit', async function(e) {
-                e.preventDefault();
-                
-                // Clear previous errors
-                document.querySelectorAll('.error-message').forEach(el => el.textContent = '');
-                
-                // Show loading state
-                submitText.style.display = 'none';
-                spinner.style.display = 'inline-block';
-                submitBtn.disabled = true;
+    // Live animated example preview on hero left panel
+    const tickerSamples = [
+        { q: '"I\'ve had a throbbing headache, no fever"', a: '→ Migraine · Fever ruled out · Care guide' },
+        { q: '"heavy breating"', a: '→ Understood: Shortness of breath · Prompt care' },
+        { q: '"anterioi peliv tilit"', a: '→ Anterior Pelvic Tilt · Posture stretches & tips' },
+        { q: '"chest pain and cold sweats"', a: '→ Emergency Red-Flag Alert · Immediate care' }
+    ];
+    let tickerIdx = 0;
+    const tickerBody = document.getElementById('tickerBody');
+    const tickerInput = document.getElementById('tickerInput');
+    const tickerResult = document.getElementById('tickerResult');
+    setInterval(() => {
+        tickerBody.classList.add('fading');
+        setTimeout(() => {
+            tickerIdx = (tickerIdx + 1) % tickerSamples.length;
+            tickerInput.textContent = tickerSamples[tickerIdx].q;
+            tickerResult.textContent = tickerSamples[tickerIdx].a;
+            tickerBody.classList.remove('fading');
+        }, 320);
+    }, 3400);
 
-                try {
-                    const formData = new FormData(form);
-                    const response = await fetch(endpoint, {
-                        method: 'POST',
-                        body: formData,
-                        headers: {
-                            'X-CSRFToken': document.querySelector('input[name="csrf_token"]').value
-                        }
-                    });
+    function showBanner(message, type) {
+        const container = document.getElementById('flashMessages');
+        container.textContent = '';
+        const div = document.createElement('div');
+        div.className = `alert alert-${type} alert-dismissible fade show rounded-3 small`;
+        div.textContent = message;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-close';
+        btn.setAttribute('data-bs-dismiss', 'alert');
+        div.appendChild(btn);
+        container.appendChild(div);
+    }
 
-                    const result = await response.json();
-                    
-                    if (result.status === "error") {
-                        // Display field-specific errors
-                        if (result.errors) {
-                            for (const [field, message] of Object.entries(result.errors)) {
-                                const errorElement = document.getElementById(`${formId}${field.charAt(0).toUpperCase() + field.slice(1)}Error`);
-                                if (errorElement) {
-                                    errorElement.textContent = message;
-                                }
-                            }
-                        } else {
-                            // Display general error message
-                            const flashContainer = document.getElementById('flashMessages');
-                            if (flashContainer) {
-                                flashContainer.innerHTML = `
-                                    <div class="alert alert-danger alert-dismissible fade show">
-                                        ${result.message}
-                                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                                    </div>
-                                `;
-                            }
-                        }
-                        return;
-                    }
-
-                    if (result.redirect) {
-                        window.location.href = result.redirect;
-                        return;
-                    }
-
-                    if (result.message) {
-                        const flashContainer = document.getElementById('flashMessages');
-                        if (flashContainer) {
-                            flashContainer.innerHTML = `
-                                <div class="alert alert-success alert-dismissible fade show">
-                                    ${result.message}
-                                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                                </div>
-                            `;
-                        }
-                        
-                        if (formId === 'registerForm') {
-                            // Switch to login tab after successful registration
-                            const loginTab = new bootstrap.Tab(document.getElementById('login-tab'));
-                            loginTab.show();
-                        }
-                        
-                        if (formId === 'forgotPasswordForm') {
-                            // Close the modal
-                            const modal = bootstrap.Modal.getInstance(document.getElementById('forgotPasswordModal'));
-                            modal.hide();
-                        }
-                    }
-                } catch (error) {
-                    console.error('Error:', error);
-                    const flashContainer = document.getElementById('flashMessages');
-                    if (flashContainer) {
-                        flashContainer.innerHTML = `
-                            <div class="alert alert-danger alert-dismissible fade show">
-                                An error occurred. Please try again.
-                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                            </div>
-                        `;
-                    }
-                } finally {
-                    // Reset button state
-                    submitText.style.display = 'inline';
-                    spinner.style.display = 'none';
-                    submitBtn.disabled = false;
+    function wireAuthForm(formId) {
+        const form = document.getElementById(formId);
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = form.querySelector('button[type="submit"]');
+            btn.disabled = true;
+            try {
+                const resp = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: { 'X-CSRFToken': csrfToken }
+                });
+                const data = await resp.json();
+                if (data.status === 'error') {
+                    showBanner(data.message || 'Request failed.', 'danger');
+                    return;
                 }
-            });
-        }
-
-        // Setup all forms
-        setupForm('loginForm', '/login');
-        setupForm('registerForm', '/register');
-        setupForm('forgotPasswordForm', '/forgot_password');
-
-        // Auto-dismiss alerts after 5 seconds
-        document.addEventListener('DOMContentLoaded', function() {
-            const alerts = document.querySelectorAll('.alert');
-            alerts.forEach(alert => {
-                setTimeout(() => {
-                    const bsAlert = new bootstrap.Alert(alert);
-                    bsAlert.close();
-                }, 5000);
-            });
+                if (data.redirect) {
+                    window.location.href = data.redirect;
+                    return;
+                }
+                if (data.message) {
+                    showBanner(data.message, 'success');
+                    if (formId === 'registerForm') {
+                        new bootstrap.Tab(document.getElementById('login-tab')).show();
+                    }
+                }
+            } catch (err) {
+                showBanner('Network error. Please try again.', 'danger');
+            } finally {
+                btn.disabled = false;
+            }
         });
-    </script>
+    }
+
+    wireAuthForm('loginForm');
+    wireAuthForm('registerForm');
+
+    document.getElementById('demoLoginBtn').addEventListener('click', async function () {
+        this.disabled = true;
+        this.textContent = 'Opening...';
+        try {
+            const resp = await fetch('{{ url_for("demo_login") }}', {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrfToken }
+            });
+            const data = await resp.json();
+            if (data.redirect) {
+                window.location.href = data.redirect;
+            } else {
+                showBanner(data.message || 'Unable to launch demo.', 'danger');
+                this.disabled = false;
+                this.textContent = 'Try Instant Demo →';
+            }
+        } catch (err) {
+            showBanner('Network error launching demo.', 'danger');
+            this.disabled = false;
+            this.textContent = 'Try Instant Demo →';
+        }
+    });
+</script>
 </body>
 </html>

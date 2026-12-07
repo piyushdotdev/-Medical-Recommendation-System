@@ -3,991 +3,1470 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <title>MediTrack — Personal Health &amp; Symptom Guide</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <style>
         :root {
-            --primary: #4CAF50;
-            --secondary: #2196F3;
-            --light: #f8f9fa;
-            --dark: #343a40;
-            --sidebar-bg: #ffffff;
-            --sidebar-width: 500px;
-            --border-radius: 12px;
-            --card-bg: #ffffff;
-            --text-color: #333;
+            --bg: #f3f7fb;
+            --surface: #ffffff;
+            --surface-soft: #f8fafc;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --teal: #0d9488;
+            --teal-soft: rgba(13, 148, 136, 0.11);
+            --sky: #0284c7;
+            --shadow: 0 12px 36px rgba(15, 23, 42, 0.06);
         }
-
-        .dark-mode {
-            --primary: #4CAF50;
-            --secondary: #2196F3;
-            --light: #343a40;
-            --dark: #f8f9fa;
-            --sidebar-bg: #2c3e50;
-            --card-bg: #495057;
-            --text-color: #f8f9fa;
+        body.dark-mode {
+            --bg: #0b1120;
+            --surface: #151e31;
+            --surface-soft: #0f172a;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --border: #283548;
+            --teal: #2dd4bf;
+            --teal-soft: rgba(45, 212, 191, 0.15);
+            --sky: #38bdf8;
+            --shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
         }
-
+        * { box-sizing: border-box; }
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: var(--light);
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, sans-serif;
             margin: 0;
-            padding: 0;
-            color: var(--text-color);
-            overflow-x: hidden;
-            transition: all 0.3s ease;
-        }
-
-        .sidebar {
-            width: var(--sidebar-width);
-            height: 100vh;
-            position: fixed;
-            top: 0;
-            left: calc(-1 * var(--sidebar-width));
-            background-color: var(--sidebar-bg);
-            color: var(--text-color);
-            padding: 20px;
-            transition: transform 0.3s ease;
-            z-index: 1000;
-            box-shadow: 4px 0 15px rgba(0, 0, 0, 0.1);
-            display: flex;
-            flex-direction: column;
-        }
-
-        .sidebar.open {
-            transform: translateX(var(--sidebar-width));
-        }
-
-        .sidebar h4 {
-            border-bottom: 2px solid var(--primary);
-            padding-bottom: 10px;
-            text-align: center;
-            font-size: 1.5rem;
-            margin-bottom: 20px;
-        }
-
-        .sidebar ul {
-            list-style: none;
-            padding: 0;
-            flex-grow: 1;
-        }
-
-        .sidebar ul li {
-            margin: 15px 0;
-        }
-
-        .sidebar ul li a {
-            color: var(--text-color);
-            text-decoration: none;
-            font-size: 1.1rem;
-            display: block;
-            padding: 10px;
-            border-radius: var(--border-radius);
-            transition: all 0.3s ease;
-            background-color: rgba(255, 255, 255, 0.1);
-        }
-
-        .sidebar ul li a:hover {
-            background-color: rgba(255, 255, 255, 0.2);
-            transform: translateX(5px);
-        }
-
-        .sidebar ul li a.active {
-            background-color: rgba(255, 255, 255, 0.2);
-            font-weight: bold;
-        }
-
-        .sidebar img {
-            width: 100%;
-            border-radius: var(--border-radius);
-            margin-top: 20px;
-            opacity: 0.9;
-            transition: opacity 0.3s ease;
-        }
-
-        .sidebar img:hover {
-            opacity: 1;
-        }
-
-        .main-content {
-            margin-left: 0;
-            padding: 20px;
-            transition: margin 0.3s ease;
             min-height: 100vh;
+            transition: background 0.25s ease, color 0.25s ease;
         }
 
-        .main-content.sidebar-open {
-            margin-left: var(--sidebar-width);
-        }
-
-        .section {
-            display: none;
-        }
-
-        .section.active {
-            display: block;
-        }
-
-        .toggle-sidebar {
-            position: fixed;
-            top: 20px;
-            left: 20px;
-            z-index: 1001;
-            background: var(--primary);
-            color: white;
-            border: none;
-            padding: 10px 15px;
-            border-radius: var(--border-radius);
-            cursor: pointer;
-            font-size: 1.2rem;
-            transition: all 0.3s ease;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-        }
-
-        .toggle-sidebar:hover {
-            background: #3e8e41;
-        }
-
-        .toggle-sidebar.sidebar-open {
-            left: calc(var(--sidebar-width) + 20px);
-        }
-
-        .dark-mode-toggle {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            z-index: 1001;
-            background: var(--secondary);
-            color: white;
-            border: none;
-            padding: 10px 15px;
-            border-radius: var(--border-radius);
-            cursor: pointer;
-            font-size: 1.2rem;
-            transition: all 0.3s ease;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-        }
-
-        .dark-mode-toggle:hover {
-            background: #0b7dda;
-        }
-
-        .welcome-section {
-            max-width: 1200px;
-            margin: 20px auto;
-            padding: 30px;
-            background: var(--card-bg);
-            border-radius: var(--border-radius);
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-            display: flex;
-            align-items: center;
-            gap: 40px;
-            flex-wrap: wrap;
-        }
-
-        .welcome-section img {
-            flex: 1 1 300px;
-            max-width: 100%;
-            border-radius: var(--border-radius);
-        }
-
-        .welcome-content {
-            flex: 1 1 300px;
-            min-width: 300px;
-        }
-
-        .welcome-content h1 {
-            font-size: 2.0rem;
-            margin-bottom: 15px;
-            color: var(--primary);
-        }
-
-        .welcome-content p {
-            font-size: 1.2rem;
-            color: var(--text-color);
-        }
-
-        .symptom-input,
-        .result-section,
-        .profile-section,
-        .update-profile-section,
-        .update-medical-info-section,
-        .feedback-section,
-        .about-us-section {
-            max-width: 1200px;
-            margin: 20px auto;
-            padding: 30px;
-            background: var(--card-bg);
-            border-radius: var(--border-radius);
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-        }
-
-        .result-item {
-            margin-bottom: 20px;
-            padding: 20px;
-            background: rgba(0, 0, 0, 0.05);
-            border-radius: var(--border-radius);
-            transition: background 0.3s ease;
-        }
-
-        .result-item h4 {
-            font-size: 1.3rem;
-            font-weight: bold;
-            margin-bottom: 10px;
-            color: var(--primary);
-        }
-
-        .result-item p {
-            font-size: 1.1rem;
-            margin-bottom: 15px;
-            color: var(--text-color);
-        }
-
-        .workout-recommendations {
-            background-color: rgba(0, 0, 0, 0.05);
-            border-radius: var(--border-radius);
-            padding: 15px;
-            margin-top: 15px;
-            border-left: 4px solid var(--primary);
-        }
-
-        .workout-recommendations h4 {
-            color: var(--primary);
-            margin-bottom: 10px;
-        }
-
-        .workout-recommendations ul {
-            padding-left: 20px;
-            margin-bottom: 0;
-        }
-
-        .workout-recommendations li {
-            margin-bottom: 5px;
-            font-size: 1.1rem;
-        }
-
-        .chart-container {
-            height: 400px;
-            background-color: var(--card-bg);
-            padding: 20px;
-            border-radius: var(--border-radius);
-            margin-top: 30px;
-        }
-
-        .disclaimer {
-            max-width: 1200px;
-            margin: 30px auto;
-            padding: 20px;
-            background: #ffcccc;
-            border-radius: var(--border-radius);
-            color: #721c24;
-        }
-
-        .dark-mode .disclaimer {
-            background: #721c24;
-            color: #ffcccc;
-        }
-
-        .disclaimer h4 {
-            font-size: 1.3rem;
-            margin-bottom: 15px;
-        }
-
-        .disclaimer ul {
-            padding-left: 20px;
-        }
-
-        .disclaimer li {
-            margin-bottom: 10px;
-            font-size: 1.1rem;
-        }
-
-        .flash-messages {
-            position: fixed;
-            top: 80px;
-            right: 20px;
-            z-index: 1100;
-            max-width: 400px;
-        }
-
-        .flash-message {
-            padding: 15px;
-            margin-bottom: 10px;
-            border-radius: var(--border-radius);
-            background: var(--card-bg);
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-            animation: fadeIn 0.5s ease;
-        }
-
-        .alert-warning {
-            font-size: 1.1rem;
-            padding: 15px;
-            margin-bottom: 20px;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(20px); }
+        /* Animations */
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(18px); }
             to { opacity: 1; transform: translateY(0); }
         }
+        @keyframes softScaleIn {
+            from { opacity: 0; transform: scale(0.96); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        @keyframes pulseRing {
+            0% { transform: scale(0.92); opacity: 0.85; }
+            75% { transform: scale(1.42); opacity: 0; }
+            100% { transform: scale(1.42); opacity: 0; }
+        }
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.10); }
+        }
+        @keyframes shimmerMove {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .reveal { animation: fadeSlideUp 0.45s cubic-bezier(.2,.8,.2,1) both; }
+        .reveal-delay-1 { animation-delay: 0.07s; }
+        .reveal-delay-2 { animation-delay: 0.14s; }
+        .reveal-delay-3 { animation-delay: 0.21s; }
+        .updating-flash { animation: softScaleIn 0.32s cubic-bezier(.2,.8,.2,1) both; }
 
-        @media (max-width: 992px) {
-            :root {
-                --sidebar-width: 250px;
-            }
-            
-            .welcome-section {
-                flex-direction: column;
-                text-align: center;
-                padding: 20px;
-            }
-            
-            .welcome-content {
-                text-align: left;
-            }
-            
-            .main-content.sidebar-open {
-                margin-left: 0;
-            }
+        /* Top Header */
+        .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 1020;
+            background: rgba(255, 255, 255, 0.86);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 24px;
+        }
+        body.dark-mode .topbar { background: rgba(21, 30, 49, 0.88); }
+        .topbar-inner {
+            max-width: 1180px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .brand-mark {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 800;
+            font-size: 1.15rem;
+            color: var(--text);
+            text-decoration: none;
+        }
+        .brand-badge {
+            width: 36px;
+            height: 36px;
+            border-radius: 11px;
+            background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
+            display: grid;
+            place-items: center;
+            color: #fff;
+            animation: heartbeat 2.8s ease-in-out infinite;
+        }
+        .nav-pills-wrap {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            background: var(--surface-soft);
+            padding: 4px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
+        }
+        .top-tab {
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-weight: 600;
+            font-size: 0.88rem;
+            padding: 7px 15px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.22s ease;
+        }
+        .top-tab:hover { color: var(--text); }
+        .top-tab.active {
+            background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
+            color: #ffffff;
+            box-shadow: 0 4px 14px rgba(13, 148, 136, 0.25);
+        }
+        .avatar-circle {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            object-fit: cover;
+            background: linear-gradient(135deg, #0d9488, #0284c7);
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.85rem;
+            display: inline-grid;
+            place-items: center;
         }
 
-        @media (max-width: 768px) {
-            .sidebar {
-                width: 80%;
-                left: -80%;
-            }
-            
-            .sidebar.open {
-                transform: translateX(80%);
-            }
-            
-            .toggle-sidebar.sidebar-open {
-                left: calc(80% + 20px);
-            }
-            
-            .welcome-section,
-            .symptom-input,
-            .result-section,
-            .profile-section,
-            .update-profile-section,
-            .update-medical-info-section,
-            .feedback-section,
-            .about-us-section {
-                padding: 20px;
-                margin: 15px auto;
-            }
-            
-            .result-item {
-                padding: 15px;
-            }
-            
-            .chart-container {
-                height: 300px;
-            }
+        /* Main Container */
+        .page-shell {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 28px 20px 60px;
+        }
+        .section { display: none; }
+        .section.active { display: block; animation: fadeSlideUp 0.35s ease-out both; }
+
+        /* Hero Intake Card */
+        .intake-hero {
+            background: linear-gradient(135deg, rgba(13,148,136,0.11) 0%, rgba(2,132,199,0.08) 100%);
+            border: 1px solid var(--border);
+            border-radius: 26px;
+            padding: 30px;
+            margin-bottom: 24px;
+        }
+        .intake-box {
+            background: var(--surface);
+            border: 1.5px solid var(--border);
+            border-radius: 20px;
+            padding: 18px;
+            box-shadow: var(--shadow);
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .intake-box:focus-within {
+            border-color: var(--teal);
+            box-shadow: 0 0 0 5px rgba(13, 148, 136, 0.12), var(--shadow);
+        }
+        .intake-textarea {
+            width: 100%;
+            border: none;
+            outline: none;
+            resize: none;
+            background: transparent;
+            color: var(--text);
+            font-size: 1.05rem;
+            line-height: 1.55;
+        }
+        .btn-primary-grad {
+            background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
+            border: none;
+            color: #ffffff;
+            border-radius: 14px;
+            font-weight: 700;
+            padding: 10px 22px;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .btn-primary-grad:hover {
+            color: #ffffff;
+            transform: translateY(-1px);
+            box-shadow: 0 8px 22px rgba(13, 148, 136, 0.30);
+        }
+        .btn-primary-grad:disabled {
+            opacity: 0.55;
+            transform: none;
+            box-shadow: none;
         }
 
-        @media (max-width: 576px) {
-            .sidebar {
-                width: 90%;
-                left: -90%;
-            }
-            
-            .sidebar.open {
-                transform: translateX(90%);
-            }
-            
-            .toggle-sidebar.sidebar-open {
-                left: calc(90% + 10px);
-            }
-            
-            .flash-messages {
-                max-width: 90%;
-                left: 5%;
-                right: 5%;
-                top: 70px;
-            }
+        /* Chips & Follow-up Pills */
+        .chip-btn {
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 0.83rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+        .chip-btn:hover {
+            border-color: var(--teal);
+            background: var(--teal-soft);
+            color: var(--teal);
+            transform: translateY(-1px);
+        }
+        .cat-pill {
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-size: 0.82rem;
+            font-weight: 700;
+            padding: 5px 12px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.16s ease;
+        }
+        .cat-pill.active { background: var(--text); color: var(--surface); }
+
+        .yn-pill {
+            border: 1.5px solid var(--border);
+            background: var(--surface);
+            color: var(--muted);
+            font-weight: 700;
+            font-size: 0.8rem;
+            padding: 4px 13px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.18s cubic-bezier(.2,.8,.2,1);
+        }
+        .yn-pill:hover { transform: scale(1.04); border-color: var(--teal); }
+        .yn-pill.active-yes {
+            background: #10b981;
+            border-color: #10b981;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.30);
+            transform: scale(1.05);
+        }
+        .yn-pill.active-no {
+            background: #ef4444;
+            border-color: #ef4444;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.28);
+            transform: scale(1.05);
+        }
+
+        /* Cards */
+        .glass-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            padding: 24px;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+        }
+        .soft-tile {
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px;
+            height: 100%;
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+        .soft-tile:hover { transform: translateY(-2px); border-color: rgba(13, 148, 136, 0.35); }
+
+        /* Analyzing Animation */
+        .analyzing-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 22px;
+            padding: 36px 24px;
+            text-align: center;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+        }
+        .pulse-loader {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #0d9488 0%, #0284c7 100%);
+            margin: 0 auto 16px;
+            position: relative;
+            display: grid;
+            place-items: center;
+            color: #fff;
+        }
+        .pulse-loader::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 3px solid var(--teal);
+            animation: pulseRing 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+        }
+        .shimmer-bar {
+            height: 5px;
+            max-width: 240px;
+            margin: 14px auto 0;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--border) 25%, var(--teal) 50%, var(--border) 75%);
+            background-size: 200% 100%;
+            animation: shimmerMove 1.4s linear infinite;
+        }
+
+        /* Urgency Banner */
+        .urgency-card {
+            border-radius: 20px;
+            padding: 20px 24px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .urg-dot { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; position: relative; }
+        .urg-dot::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 50%;
+            border: 2px solid currentColor;
+            animation: pulseRing 1.6s infinite;
+        }
+        .urg-emergency { background: rgba(239, 68, 68, 0.12); border: 1.5px solid rgba(239, 68, 68, 0.45); color: #dc2626; }
+        .urg-emergency .urg-dot { background: #ef4444; color: #ef4444; }
+        .urg-urgent { background: rgba(245, 158, 11, 0.13); border: 1.5px solid rgba(245, 158, 11, 0.45); color: #b45309; }
+        .urg-urgent .urg-dot { background: #f59e0b; color: #f59e0b; }
+        .urg-soon { background: rgba(2, 132, 199, 0.11); border: 1.5px solid rgba(2, 132, 199, 0.4); color: #0369a1; }
+        .urg-soon .urg-dot { background: #0284c7; color: #0284c7; }
+        .urg-routine { background: rgba(16, 185, 129, 0.12); border: 1.5px solid rgba(16, 185, 129, 0.4); color: #047857; }
+        .urg-routine .urg-dot { background: #10b981; color: #10b981; }
+        body.dark-mode .urg-emergency { color: #fca5a5; }
+        body.dark-mode .urg-urgent { color: #fcd34d; }
+        body.dark-mode .urg-soon { color: #7dd3fc; }
+        body.dark-mode .urg-routine { color: #6ee7b7; }
+
+        /* Friendly Badges */
+        .sense-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.83rem;
+            font-weight: 600;
+            margin: 3px 5px 3px 0;
+        }
+        .sense-yes { background: rgba(16, 185, 129, 0.14); color: #059669; }
+        .sense-no { background: rgba(239, 68, 68, 0.12); color: #dc2626; }
+        .sense-fix { background: rgba(14, 165, 233, 0.14); color: #0284c7; }
+        body.dark-mode .sense-yes { color: #34d399; }
+        body.dark-mode .sense-no { color: #f87171; }
+        body.dark-mode .sense-fix { color: #38bdf8; }
+
+        /* Animated Bars & Radial */
+        .bar-track { height: 9px; background: var(--border); border-radius: 999px; overflow: hidden; }
+        .bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #0d9488 0%, #0284c7 100%);
+            transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .radial-wrap { position: relative; width: 112px; height: 112px; flex-shrink: 0; }
+        .radial-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+        .care-tabs .nav-link { border-radius: 12px; color: var(--muted); font-weight: 600; font-size: 0.9rem; }
+        .care-tabs .nav-link.active { background: var(--teal); color: #ffffff; }
+        .attn-token { display: inline-block; padding: 3px 9px; margin: 3px; border-radius: 8px; font-family: monospace; font-size: 0.84rem; border: 1px solid var(--border); }
+        .dosage-callout {
+            background: var(--teal-soft);
+            border: 1.5px solid rgba(13, 148, 136, 0.35);
+            border-left: 5px solid var(--teal);
+            border-radius: 16px;
+            padding: 16px 20px;
+            margin-bottom: 18px;
+        }
+        .form-control, .form-select { background: var(--surface-soft); color: var(--text); border-color: var(--border); border-radius: 12px; }
+        .form-control:focus, .form-select:focus { background: var(--surface-soft); color: var(--text); border-color: var(--teal); box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.12); }
+        .table { color: var(--text); }
+        .star-btn { font-size: 2rem; background: none; border: none; color: #94a3b8; cursor: pointer; transition: transform 0.15s; }
+        .star-btn:hover { transform: scale(1.15); }
+        .star-btn.active { color: #f59e0b; }
+
+        @media (max-width: 720px) {
+            .intake-hero { padding: 20px; }
+            .glass-card { padding: 18px; }
         }
     </style>
 </head>
 <body>
-    <!-- Flash Messages -->
-    <div class="flash-messages">
+
+<header class="topbar">
+    <div class="topbar-inner">
+        <a href="#check" class="brand-mark" onclick="switchTab('check'); return false;">
+            <div class="brand-badge">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                </svg>
+            </div>
+            <span>MediTrack</span>
+        </a>
+
+        <div class="nav-pills-wrap">
+            <button class="top-tab active" data-tab="check" onclick="switchTab('check')">Symptom Check</button>
+            <button class="top-tab" data-tab="history" onclick="switchTab('history'); loadHistory();">Past Checks</button>
+            <button class="top-tab" data-tab="profile" onclick="switchTab('profile')">My Health Profile</button>
+            <button class="top-tab" data-tab="feedback" onclick="switchTab('feedback')">Feedback</button>
+            <button class="top-tab" data-tab="ai-lab" onclick="switchTab('ai-lab')">AI Insights</button>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            {% if user.avatar_url %}
+                <img src="{{ user.avatar_url }}" alt="Avatar" class="avatar-circle">
+            {% else %}
+                <span class="avatar-circle">{{ user.display_name[0]|upper }}</span>
+            {% endif %}
+            <button class="btn btn-sm btn-outline-secondary rounded-pill px-2" onclick="toggleDarkMode()" title="Switch theme">🌙</button>
+            <a href="{{ url_for('logout') }}" class="btn btn-sm btn-outline-danger rounded-pill px-3">Sign Out</a>
+        </div>
+    </div>
+</header>
+
+<main class="page-shell">
+    <div id="flashArea">
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 {% for category, message in messages %}
-                    <div class="flash-message alert alert-{{ category }}">
+                    <div class="alert alert-{{ category }} alert-dismissible fade show rounded-4">
                         {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                     </div>
                 {% endfor %}
             {% endif %}
         {% endwith %}
     </div>
 
-    <!-- Sidebar Toggle Button -->
-    <button class="toggle-sidebar" onclick="toggleSidebar()">☰</button>
-
-    <!-- Dark Mode Toggle Button -->
-    <button class="dark-mode-toggle" onclick="toggleDarkMode()">🌙</button>
-
-    <!-- Sidebar -->
-    <div class="sidebar" id="sidebar">
-        <h4>Medical Recommendation System</h4>
-        <ul>
-            <li><a href="#home" onclick="showSection('home')" class="active">🏠 Home</a></li>
-            <li><a href="#profile" onclick="showSection('profile')">👤 My Profile</a></li>
-            <li><a href="#update-profile" onclick="showSection('update-profile')">🔄 Update Profile</a></li>
-            <li><a href="#update-medical-info" onclick="showSection('update-medical-info')">📝 Update Medical Info</a></li>
-            <li><a href="#feedback" onclick="showSection('feedback')">📝 Feedback & Contact Us</a></li>
-            <li><a href="#about-us" onclick="showSection('about-us')">ℹ️ About Us</a></li>
-            <li><a href="{{ url_for('logout') }}">🚪 Logout</a></li>
-        </ul>
-        <img src="https://media.istockphoto.com/id/1477400397/vector/online-medical-services-website-and-mobile-applications-get-professional-medical.jpg?s=612x612&w=0&k=20&c=XADRJ4sjkIU5-HryAF23s2pZsEElI_Q0-uya0NnSTQE=" alt="Health Image">
+    {% if not user.profile_completed %}
+    <div class="alert alert-info rounded-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span>Complete your age &amp; allergy info so safety warnings are tailored to you.</span>
+        <button class="btn btn-sm btn-primary rounded-pill px-3" onclick="switchTab('profile')">Complete Profile →</button>
     </div>
+    {% endif %}
 
-    <!-- Main Content -->
-    <div class="main-content" id="main-content">
-        <!-- Home Section -->
-        <div id="home" class="section active home-section">
-            <!-- Welcome Section -->
-            <div class="welcome-section">
-                <div class="welcome-content">
-                    <h1>Welcome, {{ user.username }}!</h1>
-                    <p>Have a nice day and don't forget to take care of your health!</p>
-                </div>
-                <img src="https://media.istockphoto.com/id/1487219262/vector/mobile-medicine-mhealth-online-doctor-online-medical-services-health-care-program-talk-to.jpg?s=612x612&w=0&k=20&c=xTAJes3VBIoYmLPc8eFSkMDaQk0lEtgng5HxZDN9U1w=" alt="Doctor and Patient Cartoon">
-            </div>
-
-            <!-- Symptom Input Section -->
-            <div class="symptom-input">
-                <form id="symptomForm" method="POST" action="{{ url_for('predict') }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <div class="mb-3">
-                        <label class="form-label">Enter Symptoms</label>
-                        <input type="text" name="symptoms" class="form-control" placeholder="e.g., fever, headache, cough" required>
-                    </div>
-                    <button type="submit" class="btn btn-primary">Predict Disease</button>
-                </form>
-            </div>
-
-            <!-- Loading Spinner -->
-            <div id="loadingSpinner" class="text-center mt-3" style="display: none;">
-                <div class="spinner-border text-primary" role="status">
-                    <span class="visually-hidden">Loading...</span>
-                </div>
-                <p class="mt-2">Analyzing symptoms...</p>
-            </div>
-
-            <!-- Prediction Result Section -->
-            <div id="predictionResult" class="result-section mt-3" style="display: none;">
-                <h3 class="text-center mb-4" style="font-size: 24px; font-weight: bold;">Prediction Result</h3>
-                
-                <!-- Disease -->
-                <div class="result-item">
-                    <h4>Disease</h4>
-                    <p><span id="disease">N/A</span></p>
-                </div>
-
-                <!-- Description -->
-                <div class="result-item">
-                    <h4>Description</h4>
-                    <p><span id="description">N/A</span></p>
-                </div>
-
-                <!-- Medicine & Dosage -->
-                <div class="result-item">
-                    <h4>Medicine & Dosage</h4>
-                    <p><span id="medicine">N/A</span></p>
-                    <p><span id="dosage">N/A</span></p>
-                </div>
-
-                <!-- Precautions -->
-                <div class="result-item">
-                    <h4>Precautions</h4>
-                    <p><span id="precautions">N/A</span></p>
-                </div>
-
-                <!-- Workout Recommendations -->
-                <div class="result-item">
-                    <h4>Recommended Workouts</h4>
-                    <div class="workout-recommendations">
-                        <div id="workoutList">No workout recommendations available</div>
+    <!-- TAB 1: CONSUMER SYMPTOM CHECK -->
+    <section id="check" class="section active">
+        <div class="intake-hero reveal">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                <div>
+                    <h2 class="fw-bold mb-1" style="letter-spacing: -0.02em;">Hi {{ user.display_name }}, how are you feeling today?</h2>
+                    <div class="small" style="color: var(--muted);">
+                        Describe your symptoms naturally — typos, everyday phrases, or things you don't have are all fine.
                     </div>
                 </div>
+                <span class="badge rounded-pill px-3 py-2" id="profilePill" style="background: var(--surface); color: var(--text); border: 1px solid var(--border);">
+                    Age {{ user.age }}{% if user.allergies %} · Allergy: {{ user.allergies }}{% endif %}
+                </span>
+            </div>
 
-                <!-- Recommendations -->
-                <div id="recommendations" class="result-item" style="display: none;">
-                    <h4>Important Recommendations</h4>
-                    <div id="recommendationsList"></div>
+            <form id="triageForm">
+                <input type="hidden" name="csrf_token" id="csrfToken" value="{{ csrf_token() }}">
+                <div class="intake-box mb-3">
+                    <textarea id="symptomsInput" name="symptoms" rows="2" class="intake-textarea"
+                        placeholder="e.g. Heavy breathing, or I've had a throbbing headache and nausea since morning, no fever..." required></textarea>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pt-2 mt-2 border-top" style="border-color: var(--border) !important;">
+                        <div class="d-flex flex-wrap gap-1 align-items-center">
+                            <span class="small fw-semibold me-1" style="color: var(--muted);">Try:</span>
+                            <button type="button" class="chip-btn" onclick="fillAndRun('heavy breathing')">Heavy breathing</button>
+                            <button type="button" class="chip-btn" onclick="fillAndRun('I have had a throbbing headache, nausea, and light sensitivity since morning, but no fever')">Migraine (no fever)</button>
+                            <button type="button" class="chip-btn" onclick="fillAndRun('High temperature, dry cough, shortness of breath, and chest pain for 3 days')">Fever &amp; cough</button>
+                            <button type="button" class="chip-btn" onclick="fillAndRun('Always tired, peeing a lot, very thirsty, and blurry vision')">Fatigue &amp; thirst</button>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="button" id="voiceBtn" class="btn btn-outline-secondary rounded-4 px-3">🎤 Speak</button>
+                            <button type="submit" id="analyzeBtn" class="btn btn-primary-grad">Check Symptoms →</button>
+                        </div>
+                    </div>
                 </div>
+            </form>
 
-                <!-- Alert for Medical History -->
-                <div id="medicalHistoryAlert" class="alert alert-warning" style="display: none;">
-                    ⚠️ This disease matches your medical history. Please consult a doctor immediately.
+            <div>
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                    <div class="d-flex flex-wrap gap-1" id="catPills">
+                        <button type="button" class="cat-pill active" onclick="selectCat('popular', this)">Common</button>
+                        <button type="button" class="cat-pill" onclick="selectCat('breathing', this)">Breathing &amp; Chest</button>
+                        <button type="button" class="cat-pill" onclick="selectCat('head', this)">Head &amp; Mood</button>
+                        <button type="button" class="cat-pill" onclick="selectCat('stomach', this)">Stomach</button>
+                        <button type="button" class="cat-pill" onclick="selectCat('skin', this)">Skin &amp; Joints</button>
+                        <button type="button" class="cat-pill" onclick="selectCat('all', this)">All Symptoms</button>
+                    </div>
+                    <input type="text" id="symptomFilter" class="form-control form-control-sm" style="max-width: 210px;" placeholder="Search symptoms...">
                 </div>
+                <div id="symptomChipPool" class="d-flex flex-wrap gap-2" style="max-height: 92px; overflow-y: auto;"></div>
+            </div>
+        </div>
 
-                <!-- Chart Section -->
-                <div class="chart-container">
-                    <canvas id="predictionChart"></canvas>
+        <!-- Animated Step-by-Step Loader -->
+        <div id="loadingBox" class="analyzing-card" style="display: none;">
+            <div class="pulse-loader">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5">
+                    <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                </svg>
+            </div>
+            <h5 class="fw-bold mb-1" id="loadingStepText">Understanding what you shared...</h5>
+            <div class="small" style="color: var(--muted);">Checking possible conditions and your personal safety profile</div>
+            <div class="shimmer-bar"></div>
+        </div>
+
+        <!-- RESULTS AREA -->
+        <div id="resultContainer" style="display: none;">
+
+            <!-- 1. Care Urgency Banner -->
+            <div id="urgencyBanner" class="urgency-card reveal">
+                <div class="urg-dot"></div>
+                <div>
+                    <div class="fw-bold fs-5" id="urgencyTitle"></div>
+                    <div class="small" id="urgencySubtitle"></div>
                 </div>
             </div>
 
-            <!-- Disclaimer Section -->
-            <div class="disclaimer mt-4">
-                <h4>Disclaimer:</h4>
-                <ul>
-                    <li>This Web App may not provide accurate predictions at all times. When in doubt, please consult a healthcare professional.</li>
-                    <li>You are requested to provide accurate information about your symptoms, allergies, and medical conditions for better predictions.</li>
-                    <li>Individuals with specific risk factors or concerns should consult with healthcare professionals for personalized advice and management.</li>
+            <!-- 2. Friendly "What We Understood" + Batch Clarifying Questions -->
+            <div class="glass-card reveal reveal-delay-1">
+                <div>
+                    <div class="small fw-bold text-uppercase mb-1" style="color: var(--muted); letter-spacing: 0.04em;">What we understood</div>
+                    <div id="understoodPills"></div>
+                </div>
+                <div id="confidenceNote" class="alert alert-info rounded-4 py-2 px-3 mt-3 mb-0 small fw-semibold" style="display: none;"></div>
+
+                <div id="clarifyingWrap" class="mt-3 pt-3 border-top" style="border-color: var(--border) !important; display: none;">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                        <div>
+                            <div class="fw-bold">Quick Check — Answer together to narrow this down</div>
+                            <div class="small" style="color: var(--muted);">Select Yes or No for any that apply, then update once.</div>
+                        </div>
+                        <button type="button" id="applyFollowUpsBtn" class="btn btn-primary-grad btn-sm px-3 py-2" disabled onclick="applyBatchFollowUps()">
+                            Update Results →
+                        </button>
+                    </div>
+                    <div id="clarifyingContainer" class="row g-2"></div>
+                </div>
+            </div>
+
+            <!-- 3. Primary Match + Top-3 Possible Causes -->
+            <div id="resultsMainCard" class="glass-card reveal reveal-delay-2">
+                <div class="row g-4 align-items-center mb-4">
+                    <div class="col-md-7 d-flex align-items-center gap-3">
+                        <div class="radial-wrap">
+                            <svg width="112" height="112" viewBox="0 0 112 112">
+                                <circle cx="56" cy="56" r="46" fill="none" stroke="var(--border)" stroke-width="10"/>
+                                <circle id="radialCircle" cx="56" cy="56" r="46" fill="none" stroke="url(#gradTeal)" stroke-width="10"
+                                    stroke-linecap="round" stroke-dasharray="289" stroke-dashoffset="289"
+                                    transform="rotate(-90 56 56)" style="transition: stroke-dashoffset 0.9s cubic-bezier(.22,1,.36,1);"/>
+                                <defs>
+                                    <linearGradient id="gradTeal" x1="0%" y1="0%" x2="100%" y2="0%">
+                                        <stop offset="0%" stop-color="#0d9488"/>
+                                        <stop offset="100%" stop-color="#0284c7"/>
+                                    </linearGradient>
+                                </defs>
+                            </svg>
+                            <div class="radial-center">
+                                <span class="fw-bold fs-4" id="primaryPct">0%</span>
+                                <span class="small" style="color: var(--muted); font-size: 0.72rem;">Match</span>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="small fw-bold text-uppercase" style="color: var(--teal); letter-spacing: 0.04em;">Most Likely Match</div>
+                            <h3 class="fw-bold mb-1" id="primaryTitle">-</h3>
+                            <p class="small mb-0" style="color: var(--muted);" id="primaryShortDesc"></p>
+                        </div>
+                    </div>
+                    <div class="col-md-5">
+                        <div class="soft-tile">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="small fw-bold">Condition Severity</span>
+                                <span class="fw-bold" id="severityValue">- / 10</span>
+                            </div>
+                            <div class="bar-track mb-2">
+                                <div id="severityBar" class="bar-fill" style="width: 0%;"></div>
+                            </div>
+                            <div class="small" style="color: var(--muted);">
+                                Typical recovery: <strong id="recoveryText">-</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Prominent Medication & Dosage Callout -->
+                <div class="dosage-callout">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-1">
+                        <span class="fw-bold" style="color: var(--teal);">💊 Medication &amp; Dosage Reference</span>
+                        <span class="badge rounded-pill" id="dosageAgeBadge" style="background: var(--teal); color: #fff;">Adult Reference</span>
+                    </div>
+                    <div class="fw-bold fs-5 mb-1" id="dosageHeroText">-</div>
+                    <div class="small mb-1" id="medicineHeroText"></div>
+                    <div class="small" style="color: var(--muted);">Always confirm exact dosing with a doctor or pharmacist before taking any medication.</div>
+                </div>
+
+                <div class="small fw-bold text-uppercase mb-2" style="color: var(--muted); letter-spacing: 0.04em;">Top Possibilities to Discuss with a Doctor</div>
+                <div id="differentialCards" class="row g-3"></div>
+            </div>
+
+            <!-- 4. Tabbed Care & Safety Guide -->
+            <div class="glass-card reveal reveal-delay-3">
+                <div id="safetyAlertsBox" class="mb-3"></div>
+
+                <ul class="nav nav-pills care-tabs gap-2 mb-3" role="tablist">
+                    <li class="nav-item"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-care" type="button">Care &amp; Relief</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-safety" type="button">Safety &amp; Allergies</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-doctor" type="button">Doctor Visit Prep</button></li>
                 </ul>
+
+                <div class="tab-content">
+                    <div class="tab-pane fade show active" id="tab-care">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="soft-tile">
+                                    <h6 class="fw-bold">Supportive Care &amp; Typical Treatment</h6>
+                                    <p class="small mb-2" id="medicineInfo"></p>
+                                    <div class="small fw-semibold text-primary" id="dosageInfo"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="soft-tile">
+                                    <h6 class="fw-bold">Daily Self-Care, Diet &amp; Activity</h6>
+                                    <p class="small mb-2" id="precautionsInfo"></p>
+                                    <p class="small mb-0" style="color: var(--muted);" id="lifestyleInfo"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="tab-safety">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="soft-tile">
+                                    <h6 class="fw-bold">Things to Avoid / Contraindications</h6>
+                                    <p class="small mb-0" id="contraInfo"></p>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="soft-tile border-danger">
+                                    <h6 class="fw-bold text-danger">When to Seek Immediate Help</h6>
+                                    <p class="small mb-0" id="emergSigns"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tab-pane fade" id="tab-doctor">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="soft-tile">
+                                    <h6 class="fw-bold">Tests a Doctor May Recommend</h6>
+                                    <p class="small mb-0" id="diagTests"></p>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="soft-tile">
+                                    <h6 class="fw-bold">Complementary / Relief Options</h6>
+                                    <p class="small mb-0" id="altTherapies"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. Optional Collapsible Technical AI Details -->
+            <div class="glass-card">
+                <button class="btn btn-sm btn-outline-secondary rounded-pill px-3 fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#techCollapse">
+                    🔬 View Behind-the-Scenes AI Details (NLP, ML &amp; PyTorch Attention)
+                </button>
+                <div class="collapse mt-3" id="techCollapse">
+                    <div class="row g-3">
+                        <div class="col-lg-6">
+                            <div class="soft-tile">
+                                <div class="small fw-bold mb-2">Model Probability Breakdown (Top-3)</div>
+                                <div style="height: 220px;"><canvas id="diffChart"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="soft-tile">
+                                <div class="small fw-bold mb-2">PyTorch BiGRU Token Attention &amp; Saliency</div>
+                                <div id="attnTokensBox" class="mb-2"></div>
+                                <div id="saliencyBox"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
-        <!-- Profile Section -->
-        <div id="profile" class="section profile-section">
-            <h2>👤 My Profile</h2>
-            <div class="card p-3">
-                <p><strong>Username:</strong> {{ user.username }}</p>
-                <p><strong>Age:</strong> {{ user.age }}</p>
-                <p><strong>Gender:</strong> {{ user.gender }}</p>
-                <p><strong>Weight:</strong> {{ user.weight }} kg</p>
-                <p><strong>Height:</strong> {{ user.height }} cm</p>
-                <p><strong>Allergies:</strong> {{ user.allergies or 'None' }}</p>
-                <p><strong>Medical Conditions:</strong> {{ user.medical_conditions or 'None' }}</p>
-                <p><strong>Past Medications:</strong> {{ user.past_medications or 'None' }}</p>
+        <div class="small text-center mt-3" style="color: var(--muted);">
+            Disclaimer: MediTrack provides informational guidance and is not a substitute for professional medical diagnosis or emergency care.
+        </div>
+    </section>
+
+    <!-- TAB 2: PAST CHECKS -->
+    <section id="history" class="section">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h3 class="fw-bold mb-0">Past Symptom Checks</h3>
+                <div class="small" style="color: var(--muted);">Your saved check-ins for sharing with your doctor</div>
+            </div>
+            <button class="btn btn-outline-primary btn-sm rounded-pill px-3" onclick="loadHistory()">Refresh</button>
+        </div>
+        <div class="glass-card">
+            <div id="historyTableWrap">Loading...</div>
+        </div>
+    </section>
+
+    <!-- TAB 3: MY HEALTH PROFILE -->
+    <section id="profile" class="section">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+                <h3 class="fw-bold mb-0">My Health Profile</h3>
+                <div class="small" style="color: var(--muted);">
+                    Signed in via <strong>{{ 'Google' if user.auth_provider == 'google' else 'Account' }}</strong>
+                    {% if user.email %} · {{ user.email }}{% endif %}
+                </div>
             </div>
         </div>
-
-        <!-- Update Profile Section -->
-        <div id="update-profile" class="section update-profile-section">
-            <h2>🔄 Update Profile</h2>
-            <form id="profileForm" method="POST" action="{{ url_for('update_profile') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="mb-3">
-                    <label class="form-label">Age</label>
-                    <input type="number" name="age" class="form-control" value="{{ user.age }}" min="1" max="120" required>
+        <div class="row g-3">
+            <div class="col-lg-6">
+                <div class="glass-card h-100">
+                    <h5 class="fw-bold mb-3">Personal Details</h5>
+                    <form id="profileForm" action="{{ url_for('update_profile') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Full Name</label>
+                                <input type="text" name="full_name" class="form-control" value="{{ user.full_name or '' }}">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Email</label>
+                                <input type="email" name="email" class="form-control" value="{{ user.email or '' }}">
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Age</label>
+                                <input type="number" name="age" class="form-control" value="{{ user.age }}" min="1" max="120" required>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Gender</label>
+                                <select name="gender" class="form-select" required>
+                                    <option value="male" {% if user.gender == 'male' %}selected{% endif %}>Male</option>
+                                    <option value="female" {% if user.gender == 'female' %}selected{% endif %}>Female</option>
+                                    <option value="other" {% if user.gender == 'other' %}selected{% endif %}>Other</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Height (cm)</label>
+                                <input type="number" step="0.1" name="height" class="form-control" value="{{ user.height or '' }}" min="30" max="260">
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label small fw-semibold">Weight (kg)</label>
+                                <input type="number" step="0.1" name="weight" class="form-control" value="{{ user.weight or '' }}" min="1" max="350">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary-grad btn-sm px-4">Save Details</button>
+                    </form>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label">Gender</label>
-                    <select name="gender" class="form-control" required>
-                        <option value="male" {% if user.gender == 'male' %}selected{% endif %}>Male</option>
-                        <option value="female" {% if user.gender == 'female' %}selected{% endif %}>Female</option>
-                        <option value="other" {% if user.gender == 'other' %}selected{% endif %}>Other</option>
-                    </select>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Weight (kg)</label>
-                    <input type="number" name="weight" class="form-control" value="{{ user.weight }}" min="1" max="300" required>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Height (cm)</label>
-                    <input type="number" name="height" class="form-control" value="{{ user.height }}" min="50" max="250" required>
-                </div>
-                <button type="submit" class="btn btn-primary">Save Changes</button>
-            </form>
-        </div>
-
-        <!-- Update Medical Info Section -->
-        <div id="update-medical-info" class="section update-medical-info-section">
-            <h2>📝 Update Medical Info</h2>
-            <form id="medicalForm" method="POST" action="{{ url_for('update_medical_info') }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="mb-3">
-                    <label class="form-label">Allergies</label>
-                    <input type="text" name="allergies" class="form-control" value="{{ user.allergies }}" placeholder="Enter any allergies, separated by commas">
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Medical Conditions</label>
-                    <input type="text" name="medical_conditions" class="form-control" value="{{ user.medical_conditions }}" placeholder="Enter any medical conditions, separated by commas">
-                </div>
-                <div class="mb-3">
-                    <label class="form-label">Past Medications</label>
-                    <input type="text" name="past_medications" class="form-control" value="{{ user.past_medications }}" placeholder="Enter any past medications, separated by commas">
-                </div>
-                <button type="submit" class="btn btn-primary">Save Changes</button>
-            </form>
-        </div>
-
-        <!-- Feedback & Contact Us Section -->
-        <div id="feedback" class="section feedback-section">
-            <h2>📝 Feedback & Contact Us</h2>
-            <p>Your feedback is valuable to us! Please rate your experience and share your thoughts.</p>
-            
-            <!-- Star Rating -->
-            <div class="star-rating">
-                <span class="star" onclick="rate(1)">★</span>
-                <span class="star" onclick="rate(2)">★</span>
-                <span class="star" onclick="rate(3)">★</span>
-                <span class="star" onclick="rate(4)">★</span>
-                <span class="star" onclick="rate(5)">★</span>
             </div>
-
-            <!-- Feedback Form -->
-            <form id="feedbackForm" class="mt-3">
-                <div class="mb-3">
-                    <label for="feedbackMessage" class="form-label">Your Feedback</label>
-                    <textarea class="form-control" id="feedbackMessage" rows="5" placeholder="Type your feedback here..."></textarea>
+            <div class="col-lg-6">
+                <div class="glass-card h-100">
+                    <h5 class="fw-bold mb-3">Allergies &amp; Medical History</h5>
+                    <form id="medicalForm" action="{{ url_for('update_medical_info') }}" method="POST">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Allergies</label>
+                            <input type="text" name="allergies" class="form-control" value="{{ user.allergies or '' }}" placeholder="e.g., Penicillin, Sulfa, NSAIDs">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small fw-semibold">Existing Conditions</label>
+                            <input type="text" name="medical_conditions" class="form-control" value="{{ user.medical_conditions or '' }}" placeholder="e.g., Asthma, Diabetes, Pregnancy">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold">Current / Past Medications</label>
+                            <input type="text" name="past_medications" class="form-control" value="{{ user.past_medications or '' }}" placeholder="e.g., Albuterol, Metformin">
+                        </div>
+                        <button type="submit" class="btn btn-primary-grad btn-sm px-4">Save Safety Info</button>
+                    </form>
                 </div>
-                <button type="submit" class="btn btn-primary">Submit Feedback</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- TAB 4: FEEDBACK -->
+    <section id="feedback" class="section">
+        <h3 class="fw-bold mb-1">Share Feedback</h3>
+        <p class="small mb-3" style="color: var(--muted);">Help us make MediTrack clearer and more helpful.</p>
+        <div class="glass-card" style="max-width: 600px;">
+            <div class="mb-3">
+                <span class="small fw-semibold d-block mb-1">How helpful was this check?</span>
+                <div>
+                    <button type="button" class="star-btn" onclick="setRating(1)">★</button>
+                    <button type="button" class="star-btn" onclick="setRating(2)">★</button>
+                    <button type="button" class="star-btn" onclick="setRating(3)">★</button>
+                    <button type="button" class="star-btn" onclick="setRating(4)">★</button>
+                    <button type="button" class="star-btn" onclick="setRating(5)">★</button>
+                </div>
+            </div>
+            <form id="feedbackForm">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Your thoughts</label>
+                    <textarea id="feedbackMsg" rows="4" class="form-control" placeholder="What worked well or felt confusing?" required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary-grad px-4">Send Feedback</button>
             </form>
         </div>
+    </section>
 
-        <!-- About Us Section -->
-        <div id="about-us" class="section about-us-section">
-            <h2>ℹ️ About Us</h2>
-            <p>We are a team of passionate individuals dedicated to creating a user-friendly and efficient application for disease prediction.</p>
-            
-            <h4>Our Team</h4>
-            <ul>
-                <li>👩‍💻 TEAM: Bhavana Satam<br>
-                             Harshini Hari <br>
-                             Piyush Tawde <br>
-                             Tejas Patharwat                 
-                </li>
-                <li>👨‍🏫 Guide: Asst.Prof.Pratyush Urade</li>
-                <li>🏫 Institution:NHITM ,Thane </li>
+    <!-- TAB 5: AI INSIGHTS -->
+    <section id="ai-lab" class="section">
+        <h3 class="fw-bold mb-1">AI Engineering &amp; Model Benchmarks</h3>
+        <p class="small mb-3" style="color: var(--muted);">
+            Evaluated on a template-disjoint, lay-synonym-disjoint, typo-augmented test set across {{ metrics.get('dataset', {}).get('canonical_conditions', 48) }} conditions.
+        </p>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-3 col-6"><div class="glass-card mb-0 text-center"><div class="small" style="color:var(--muted);">Conditions</div><div class="h3 fw-bold mb-0">{{ metrics.get('dataset', {}).get('canonical_conditions', 48) }}</div></div></div>
+            <div class="col-md-3 col-6"><div class="glass-card mb-0 text-center"><div class="small" style="color:var(--muted);">Symptoms</div><div class="h3 fw-bold mb-0">{{ metrics.get('dataset', {}).get('canonical_symptoms', 135) }}</div></div></div>
+            <div class="col-md-3 col-6"><div class="glass-card mb-0 text-center"><div class="small" style="color:var(--muted);">Train / Test</div><div class="h3 fw-bold mb-0">{{ metrics.get('dataset', {}).get('train_samples', 0) }} / {{ metrics.get('dataset', {}).get('test_samples', 0) }}</div></div></div>
+            <div class="col-md-3 col-6"><div class="glass-card mb-0 text-center"><div class="small" style="color:var(--muted);">Calibrated Temp</div><div class="h3 fw-bold mb-0">{{ metrics.get('dl_architecture', {}).get('learned_temperature', '1.0') }}</div></div></div>
+        </div>
+
+        <div class="glass-card">
+            <h5 class="fw-bold mb-2">PyTorch ClinicalAttentionNet Architecture</h5>
+            <ul class="small mb-0">
+                <li><strong>Sequence Branch:</strong> {{ metrics.get('dl_architecture', {}).get('sequence_branch', '') }}</li>
+                <li><strong>Structured Branch:</strong> {{ metrics.get('dl_architecture', {}).get('structured_branch', '') }}</li>
+                <li><strong>Head &amp; Calibration:</strong> {{ metrics.get('dl_architecture', {}).get('classifier_head', '') }}</li>
             </ul>
-
-            <h4>Our Mission</h4>
-            <p>To provide accurate and reliable disease prediction tools to help users make informed health decisions.</p>
         </div>
-    </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        // Toggle sidebar
-        function toggleSidebar() {
-            const sidebar = document.getElementById('sidebar');
-            const mainContent = document.getElementById('main-content');
-            const toggleButton = document.querySelector('.toggle-sidebar');
+        <div class="glass-card">
+            <h5 class="fw-bold mb-3">Model Performance Comparison</h5>
+            <div style="height: 270px;" class="mb-3"><canvas id="benchmarkChart"></canvas></div>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead><tr><th>Model</th><th>Accuracy</th><th>Macro-F1</th><th>Top-3 Acc</th><th>Log-Loss</th></tr></thead>
+                    <tbody>
+                        {% for b in metrics.get('benchmarks', []) %}
+                        <tr>
+                            <td class="fw-semibold">{{ b.model }}</td>
+                            <td>{{ b.accuracy }}%</td>
+                            <td>{{ b.macro_f1 }}%</td>
+                            <td>{{ b.top3_accuracy }}%</td>
+                            <td>{{ b.log_loss if b.log_loss is not none else 'N/A' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</main>
 
-            sidebar.classList.toggle('open');
-            mainContent.classList.toggle('sidebar-open');
-            toggleButton.classList.toggle('sidebar-open');
-        }
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const ALL_SYMPTOMS = {{ symptoms | tojson }};
+    const METRICS_DATA = {{ metrics | tojson }};
+    const csrfToken = document.getElementById('csrfToken').value;
 
-        // Toggle dark mode
-        function toggleDarkMode() {
-            document.body.classList.toggle('dark-mode');
-            localStorage.setItem('darkMode', document.body.classList.contains('dark-mode'));
-            updateChartColors();
-        }
+    const CATEGORY_GROUPS = {
+        popular: ['fever', 'cough', 'headache', 'shortness of breath', 'fatigue', 'nausea', 'sore throat', 'chest pain', 'dizziness', 'skin rash', 'abdominal pain', 'vomiting'],
+        breathing: ['shortness of breath', 'cough', 'wheezing', 'chest tightness', 'chest pain', 'sore throat', 'runny nose', 'nasal congestion', 'sneezing'],
+        head: ['headache', 'dizziness', 'lightheadedness', 'photophobia', 'aura', 'spinning sensation', 'blurred vision', 'anxiety', 'sadness', 'sleep disturbances'],
+        stomach: ['abdominal pain', 'nausea', 'vomiting', 'diarrhea', 'heartburn', 'acidity', 'bloating', 'indigestion', 'constipation', 'loss of appetite'],
+        skin: ['skin rash', 'itching', 'redness', 'scaling', 'blister', 'pimples', 'joint pain', 'stiffness', 'swelling joints', 'back pain', 'neck pain', 'anterior pelvic tilt'],
+    };
 
-        // Check for saved dark mode preference
-        if (localStorage.getItem('darkMode') === 'true') {
-            document.body.classList.add('dark-mode');
-        }
+    let currentCat = 'popular';
+    let confirmedFollowUps = new Set();
+    let deniedFollowUps = new Set();
+    let pendingAnswers = {}; // sym -> 'yes' | 'no'
+    let diffChartInst = null;
+    let benchChartInst = null;
+    let currentRating = 0;
 
-        // Update chart colors when mode changes
-        function updateChartColors() {
-            if (window.predictionChart) {
-                const isDark = document.body.classList.contains('dark-mode');
-                window.predictionChart.options.plugins.legend.labels.color = isDark ? '#f8f9fa' : '#333';
-                window.predictionChart.update();
-            }
-        }
+    if (localStorage.getItem('darkMode') === 'true') {
+        document.body.classList.add('dark-mode');
+    }
 
-        // Show selected section and highlight active link
-        function showSection(sectionId) {
-            const sections = document.querySelectorAll('.section');
-            sections.forEach(section => {
-                section.classList.remove('active');
-            });
-            document.getElementById(sectionId).classList.add('active');
+    function toggleDarkMode() {
+        document.body.classList.toggle('dark-mode');
+        localStorage.setItem('darkMode', document.body.classList.contains('dark-mode'));
+        renderBenchmarkChart();
+    }
 
-            const links = document.querySelectorAll('.sidebar ul li a');
-            links.forEach(link => {
-                link.classList.remove('active');
-                if (link.getAttribute('href') === `#${sectionId}`) {
-                    link.classList.add('active');
-                }
-            });
+    function switchTab(id) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.querySelectorAll('.top-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+        if (id === 'ai-lab') renderBenchmarkChart();
+    }
 
-            const toggleButton = document.querySelector('.toggle-sidebar');
-            const sidebar = document.getElementById('sidebar');
-            if (sidebar.classList.contains('open')) {
-                toggleButton.style.left = 'calc(var(--sidebar-width) + 20px)';
-            } else {
-                toggleButton.style.left = '20px';
-            }
-        }
+    function flash(msg, type = 'info') {
+        const area = document.getElementById('flashArea');
+        area.textContent = '';
+        const div = document.createElement('div');
+        div.className = `alert alert-${type} alert-dismissible fade show rounded-4`;
+        div.textContent = msg;
+        const closeBtn = document.createElement('button');
+        closeBtn.type = 'button';
+        closeBtn.className = 'btn-close';
+        closeBtn.setAttribute('data-bs-dismiss', 'alert');
+        div.appendChild(closeBtn);
+        area.appendChild(div);
+        setTimeout(() => { if (div.parentNode) div.remove(); }, 6000);
+    }
 
-        // Star Rating
-        let currentRating = 0;
-        const stars = document.querySelectorAll('.star-rating .star');
+    function selectCat(cat, btn) {
+        currentCat = cat;
+        document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        renderSymptomChips(document.getElementById('symptomFilter').value);
+    }
 
-        function rate(rating) {
-            currentRating = rating;
-            stars.forEach((star, index) => {
-                if (index < rating) {
-                    star.style.color = '#ffc107';
-                    star.classList.add('active');
-                } else {
-                    star.style.color = '#ccc';
-                    star.classList.remove('active');
-                }
-            });
-        }
-
-        // Submit Feedback
-        document.getElementById('feedbackForm').addEventListener('submit', function (e) {
-            e.preventDefault();
-            const feedbackMessage = document.getElementById('feedbackMessage').value;
-            alert(`Thank you for your feedback!\nRating: ${currentRating}\nMessage: ${feedbackMessage}`);
+    function renderSymptomChips(filterText = '') {
+        const pool = document.getElementById('symptomChipPool');
+        pool.textContent = '';
+        const q = filterText.trim().toLowerCase();
+        const base = q ? ALL_SYMPTOMS : (currentCat === 'all' ? ALL_SYMPTOMS : (CATEGORY_GROUPS[currentCat] || ALL_SYMPTOMS));
+        const items = base.filter(s => !q || s.includes(q)).slice(0, 40);
+        items.forEach(sym => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'chip-btn';
+            btn.textContent = `+ ${sym}`;
+            btn.onclick = () => {
+                const box = document.getElementById('symptomsInput');
+                const cur = box.value.trim();
+                box.value = cur ? `${cur}, ${sym}` : sym;
+                box.focus();
+            };
+            pool.appendChild(btn);
         });
+    }
+    renderSymptomChips();
+    document.getElementById('symptomFilter').addEventListener('input', (e) => renderSymptomChips(e.target.value));
 
-        // Handle symptom form submission
-        document.getElementById('symptomForm').addEventListener('submit', async function (e) {
-            e.preventDefault();
-            const form = this;
-            const symptomsInput = form.querySelector('input[name="symptoms"]');
-            const submitBtn = form.querySelector('button[type="submit"]');
-            const loadingSpinner = document.getElementById('loadingSpinner');
-            const resultSection = document.getElementById('predictionResult');
-            
-            // Clear previous results and errors
-            resultSection.style.display = 'none';
-            document.getElementById('medicalHistoryAlert').style.display = 'none';
-            
-            // Validate input
-            const symptoms = symptomsInput.value.trim();
-            if (!symptoms) {
-                showFlashMessage('Please enter symptoms', 'warning');
-                symptomsInput.focus();
+    function fillAndRun(text) {
+        document.getElementById('symptomsInput').value = text;
+        confirmedFollowUps.clear();
+        deniedFollowUps.clear();
+        pendingAnswers = {};
+        runTriage({ inlineUpdate: false });
+    }
+
+    const voiceBtn = document.getElementById('voiceBtn');
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRec) {
+        voiceBtn.addEventListener('click', () => {
+            const rec = new SpeechRec();
+            rec.lang = 'en-US';
+            voiceBtn.textContent = 'Listening...';
+            rec.onresult = (ev) => {
+                const spoken = ev.results[0][0].transcript;
+                const box = document.getElementById('symptomsInput');
+                box.value = box.value.trim() ? `${box.value.trim()}, ${spoken}` : spoken;
+            };
+            rec.onend = () => { voiceBtn.textContent = '🎤 Speak'; };
+            rec.onerror = () => { voiceBtn.textContent = '🎤 Speak'; };
+            rec.start();
+        });
+    } else {
+        voiceBtn.style.display = 'none';
+    }
+
+    document.getElementById('triageForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        confirmedFollowUps.clear();
+        deniedFollowUps.clear();
+        pendingAnswers = {};
+        await runTriage({ inlineUpdate: false });
+    });
+
+    async function applyBatchFollowUps() {
+        for (const [sym, ans] of Object.entries(pendingAnswers)) {
+            if (ans === 'yes') {
+                deniedFollowUps.delete(sym);
+                confirmedFollowUps.add(sym);
+            } else if (ans === 'no') {
+                confirmedFollowUps.delete(sym);
+                deniedFollowUps.add(sym);
+            }
+        }
+        pendingAnswers = {};
+        await runTriage({ inlineUpdate: true });
+    }
+
+    async function runTriage({ inlineUpdate = false } = {}) {
+        const symptoms = document.getElementById('symptomsInput').value.trim();
+        if (!symptoms) {
+            flash('Tell us at least one symptom or how you are feeling.', 'warning');
+            return;
+        }
+        const btn = document.getElementById('analyzeBtn');
+        const applyBtn = document.getElementById('applyFollowUpsBtn');
+        const loader = document.getElementById('loadingBox');
+        const stepTxt = document.getElementById('loadingStepText');
+        const resBox = document.getElementById('resultContainer');
+
+        btn.disabled = true;
+        let timer = null;
+
+        if (inlineUpdate) {
+            applyBtn.disabled = true;
+            applyBtn.textContent = 'Updating...';
+        } else {
+            resBox.style.display = 'none';
+            loader.style.display = 'block';
+            const steps = [
+                'Understanding what you shared...',
+                'Comparing possible conditions...',
+                'Checking allergies and safety...'
+            ];
+            let stepIdx = 0;
+            stepTxt.textContent = steps[0];
+            timer = setInterval(() => {
+                stepIdx = (stepIdx + 1) % steps.length;
+                stepTxt.textContent = steps[stepIdx];
+            }, 420);
+        }
+
+        try {
+            const resp = await fetch('{{ url_for("predict") }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                body: JSON.stringify({
+                    symptoms,
+                    confirmed_symptoms: Array.from(confirmedFollowUps),
+                    denied_symptoms: Array.from(deniedFollowUps)
+                })
+            });
+            const payload = await resp.json();
+            if (timer) clearInterval(timer);
+            loader.style.display = 'none';
+
+            if (payload.status === 'error') {
+                flash(payload.message, 'danger');
                 return;
             }
-
-            // Disable button and show loading
-            submitBtn.disabled = true;
-            loadingSpinner.style.display = 'block';
-            
-            try {
-                const response = await fetch(form.action, {
-                    method: 'POST',
-                    body: new FormData(form),
-                    headers: {
-                        'X-CSRFToken': document.querySelector('input[name="csrf_token"]').value
-                    }
-                });
-                
-                const data = await response.json();
-                
-                if (data.status === "error") {
-                    showFlashMessage(data.message, 'danger');
-                    return;
-                }
-                
-                if (data.status === "info") {
-                    showFlashMessage(data.message, 'info');
-                    return;
-                }
-
-                // Populate results
-                populateResults(data.data);
-                
-            } catch (error) {
-                console.error("Error:", error);
-                showFlashMessage("Our system is busy. Please try again in a moment.", 'warning');
-            } finally {
-                submitBtn.disabled = false;
-                loadingSpinner.style.display = 'none';
+            if (payload.status === 'info') {
+                flash(payload.message, 'info');
+                return;
             }
-        });
+            renderResult(payload.data, inlineUpdate);
+        } catch (err) {
+            if (timer) clearInterval(timer);
+            loader.style.display = 'none';
+            flash('Could not complete check. Please try again.', 'danger');
+        } finally {
+            btn.disabled = false;
+            if (applyBtn) applyBtn.textContent = 'Update Results →';
+        }
+    }
 
-        function populateResults(data) {
-            if (!data) return;
-            
-            // Set basic information with probability
-            document.getElementById('disease').textContent = `${data.disease} (${data.probability}% match)`;
-            document.getElementById('description').textContent = data.description;
-            document.getElementById('medicine').textContent = data.medicine;
-            document.getElementById('dosage').textContent = data.dosage;
-            document.getElementById('precautions').textContent = data.precautions;
+    function animateNumber(el, target) {
+        const start = 0;
+        const duration = 650;
+        const t0 = performance.now();
+        function frame(now) {
+            const p = Math.min(1, (now - t0) / duration);
+            const eased = 1 - Math.pow(1 - p, 3);
+            el.textContent = `${Math.round(start + (target - start) * eased)}%`;
+            if (p < 1) requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+    }
 
-            // Handle workout recommendations
-            const workoutList = document.getElementById('workoutList');
-            workoutList.innerHTML = '';
-            if (data.workout && data.workout.length > 0) {
-                const ul = document.createElement('ul');
-                data.workout.forEach(item => {
-                    const li = document.createElement('li');
-                    li.textContent = item;
-                    ul.appendChild(li);
-                });
-                workoutList.appendChild(ul);
-            } else {
-                workoutList.textContent = 'General physical activity recommended';
-            }
+    function addSensePill(container, text, cls) {
+        const span = document.createElement('span');
+        span.className = `sense-pill ${cls}`;
+        span.textContent = text;
+        container.appendChild(span);
+    }
 
-            // Handle recommendations
-            const recommendationsDiv = document.getElementById('recommendations');
-            const recommendationsList = document.getElementById('recommendationsList');
-            recommendationsList.innerHTML = '';
-            
-            if (data.recommendations && data.recommendations.length > 0) {
-                data.recommendations.forEach(rec => {
-                    const p = document.createElement('p');
-                    p.className = 'recommendation-item';
-                    p.innerHTML = rec;
-                    recommendationsList.appendChild(p);
-                });
-                recommendationsDiv.style.display = 'block';
-            } else {
-                recommendationsDiv.style.display = 'none';
-            }
+    function renderResult(data, isInlineUpdate = false) {
+        const resBox = document.getElementById('resultContainer');
+        resBox.style.display = 'block';
 
-            // Show medical history alert if needed
-            if (data.medical_history_match) {
-                document.getElementById('medicalHistoryAlert').style.display = 'block';
-            }
-
-            // Show the prediction result section
-            document.getElementById('predictionResult').style.display = 'block';
-
-            // Render chart
-            renderChart(data.probability, data.severity);
+        if (isInlineUpdate) {
+            const mainCard = document.getElementById('resultsMainCard');
+            mainCard.classList.remove('updating-flash');
+            void mainCard.offsetWidth;
+            mainCard.classList.add('updating-flash');
         }
 
-        function renderChart(probability, severity) {
-            const ctx = document.getElementById('predictionChart').getContext('2d');
-            
-            if (window.predictionChart) {
-                window.predictionChart.destroy();
-            }
-            
-            const isDark = document.body.classList.contains('dark-mode');
-            const textColor = isDark ? '#f8f9fa' : '#333';
-            
-            window.predictionChart = new Chart(ctx, {
-                type: 'doughnut',
-                data: {
-                    labels: [`Match Probability (${probability}%)`, `Severity (${severity}/10)`],
-                    datasets: [{
-                        data: [probability, severity],
-                        backgroundColor: [
-                            'rgba(75, 192, 192, 0.7)',
-                            'rgba(255, 99, 132, 0.7)'
-                        ],
-                        borderColor: [
-                            'rgba(75, 192, 192, 1)',
-                            'rgba(255, 99, 132, 1)'
-                        ],
-                        borderWidth: 2
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    cutout: '70%',
-                    plugins: {
-                        legend: {
-                            position: 'bottom',
-                            labels: {
-                                color: textColor,
-                                font: {
-                                    size: 14,
-                                    weight: 'bold'
-                                }
-                            }
-                        },
-                        tooltip: {
-                            callbacks: {
-                                label: function(context) {
-                                    return `${context.label}: ${context.raw}`;
-                                }
-                            },
-                            bodyFont: {
-                                size: 14
-                            }
-                        }
+        const urg = data.triage_urgency || 'routine';
+        const banner = document.getElementById('urgencyBanner');
+        banner.className = `urgency-card reveal urg-${urg}`;
+        const titles = {
+            emergency: ['Seek Emergency Care Now', 'These symptoms can indicate an urgent medical emergency. Call emergency services or go to the nearest ER.'],
+            urgent: ['Prompt Medical Visit Recommended', 'Please arrange to speak with a doctor or visit urgent care soon to be evaluated safely.'],
+            soon: ['Schedule a Doctor Visit Soon', 'Consider booking an appointment with a healthcare provider if symptoms continue or worsen.'],
+            routine: ['Monitor & Care at Home', 'Symptoms appear mild/routine right now. Rest, stay hydrated, and check in with a doctor if things change.']
+        };
+        const [uTitle, uSub] = titles[urg] || titles.routine;
+        document.getElementById('urgencyTitle').textContent = uTitle;
+        document.getElementById('urgencySubtitle').textContent = uSub;
+
+        const pills = document.getElementById('understoodPills');
+        pills.textContent = '';
+        (data.nlp.effective_positive_symptoms || []).forEach(s => addSensePill(pills, `✓ Feeling: ${s}`, 'sense-yes'));
+        (data.nlp.effective_negated_symptoms || []).forEach(s => addSensePill(pills, `✕ Not having: ${s}`, 'sense-no'));
+        (data.nlp.typo_corrections || []).forEach(c => addSensePill(pills, `✨ Understood "${c.original}" as ${c.corrected}`, 'sense-fix'));
+        (data.nlp.durations || []).forEach(d => addSensePill(pills, `⏱ ${d}`, 'sense-fix'));
+
+        const confNote = document.getElementById('confidenceNote');
+        if (data.confidence_note) {
+            confNote.textContent = data.confidence_note;
+            confNote.style.display = 'block';
+        } else {
+            confNote.style.display = 'none';
+        }
+
+        // Batch Follow-up Questions (never refreshes on single click!)
+        const clarWrap = document.getElementById('clarifyingWrap');
+        const clarBox = document.getElementById('clarifyingContainer');
+        const applyBtn = document.getElementById('applyFollowUpsBtn');
+        clarBox.textContent = '';
+        const cList = data.clarifying_questions || [];
+        applyBtn.disabled = true;
+
+        if (cList.length) {
+            clarWrap.style.display = 'block';
+            cList.forEach(sym => {
+                const col = document.createElement('div');
+                col.className = 'col-md-6';
+                const tile = document.createElement('div');
+                tile.className = 'soft-tile d-flex justify-content-between align-items-center py-2 px-3 gap-2';
+                const lbl = document.createElement('span');
+                lbl.className = 'small fw-semibold';
+                lbl.textContent = `Are you also having ${sym}?`;
+
+                const btns = document.createElement('div');
+                btns.className = 'd-flex gap-1 flex-shrink-0';
+
+                const yesBtn = document.createElement('button');
+                yesBtn.type = 'button';
+                yesBtn.className = 'yn-pill';
+                yesBtn.textContent = 'Yes';
+
+                const noBtn = document.createElement('button');
+                noBtn.type = 'button';
+                noBtn.className = 'yn-pill';
+                noBtn.textContent = 'No';
+
+                yesBtn.onclick = () => {
+                    if (pendingAnswers[sym] === 'yes') {
+                        delete pendingAnswers[sym];
+                        yesBtn.classList.remove('active-yes');
+                    } else {
+                        pendingAnswers[sym] = 'yes';
+                        yesBtn.classList.add('active-yes');
+                        noBtn.classList.remove('active-no');
                     }
-                }
+                    applyBtn.disabled = Object.keys(pendingAnswers).length === 0;
+                };
+
+                noBtn.onclick = () => {
+                    if (pendingAnswers[sym] === 'no') {
+                        delete pendingAnswers[sym];
+                        noBtn.classList.remove('active-no');
+                    } else {
+                        pendingAnswers[sym] = 'no';
+                        noBtn.classList.add('active-no');
+                        yesBtn.classList.remove('active-yes');
+                    }
+                    applyBtn.disabled = Object.keys(pendingAnswers).length === 0;
+                };
+
+                btns.appendChild(yesBtn);
+                btns.appendChild(noBtn);
+                tile.appendChild(lbl);
+                tile.appendChild(btns);
+                col.appendChild(tile);
+                clarBox.appendChild(col);
             });
+        } else {
+            clarWrap.style.display = 'none';
         }
 
-        function showFlashMessage(message, category) {
-            const flashContainer = document.querySelector('.flash-messages');
-            const flashMsg = document.createElement('div');
-            flashMsg.className = `flash-message alert alert-${category} animate__animated animate__fadeIn`;
-            flashMsg.textContent = message;
-            flashContainer.appendChild(flashMsg);
-            
-            // Auto-remove after 5 seconds
-            setTimeout(() => {
-                flashMsg.classList.add('animate__fadeOut');
-                setTimeout(() => flashMsg.remove(), 500);
-            }, 5000);
+        // Animated Radial Gauge
+        const pct = Math.round(data.probability || 0);
+        animateNumber(document.getElementById('primaryPct'), pct);
+        const circ = 289;
+        const circle = document.getElementById('radialCircle');
+        circle.style.strokeDashoffset = circ;
+        requestAnimationFrame(() => {
+            circle.style.strokeDashoffset = circ - (circ * Math.min(100, pct)) / 100;
+        });
+
+        document.getElementById('primaryTitle').textContent = data.disease;
+        document.getElementById('primaryShortDesc').textContent = data.description;
+
+        const sev = data.severity || 5;
+        document.getElementById('severityValue').textContent = `${sev} / 10`;
+        const sevBar = document.getElementById('severityBar');
+        sevBar.style.width = '0%';
+        requestAnimationFrame(() => { sevBar.style.width = `${sev * 10}%`; });
+        sevBar.style.background = sev >= 8 ? '#ef4444' : (sev >= 6 ? '#f59e0b' : 'linear-gradient(90deg, #0d9488, #0284c7)');
+        document.getElementById('recoveryText').textContent = data.recovery_time || 'Varies by person';
+
+        const cardsBox = document.getElementById('differentialCards');
+        cardsBox.textContent = '';
+        (data.differential || []).forEach((item, idx) => {
+            const col = document.createElement('div');
+            col.className = 'col-md-4';
+            const tile = document.createElement('div');
+            tile.className = 'soft-tile';
+
+            const top = document.createElement('div');
+            top.className = 'd-flex justify-content-between align-items-center mb-2';
+            const name = document.createElement('div');
+            name.className = 'fw-bold';
+            name.textContent = `${idx + 1}. ${item.disease}`;
+            const badge = document.createElement('span');
+            badge.className = idx === 0 ? 'badge bg-primary rounded-pill' : 'badge bg-secondary rounded-pill';
+            badge.textContent = `${Math.round(item.hybrid_probability)}%`;
+            top.appendChild(name);
+            top.appendChild(badge);
+
+            const track = document.createElement('div');
+            track.className = 'bar-track mb-2';
+            const fill = document.createElement('div');
+            fill.className = 'bar-fill';
+            fill.style.width = '0%';
+            track.appendChild(fill);
+            requestAnimationFrame(() => { fill.style.width = `${Math.min(100, item.hybrid_probability)}%`; });
+
+            const matched = document.createElement('div');
+            matched.className = 'small';
+            matched.style.color = 'var(--muted)';
+            matched.textContent = item.matched_symptoms.length
+                ? `Matches: ${item.matched_symptoms.join(', ')}`
+                : 'Matches overall description';
+
+            tile.appendChild(top);
+            tile.appendChild(track);
+            tile.appendChild(matched);
+            col.appendChild(tile);
+            cardsBox.appendChild(col);
+        });
+
+        const safetyBox = document.getElementById('safetyAlertsBox');
+        safetyBox.textContent = '';
+        (data.recommendations || []).forEach(rec => {
+            const div = document.createElement('div');
+            const isDanger = rec.includes('EMERGENCY') || rec.includes('ALLERGY') || rec.includes('CONTRAINDICATION');
+            div.className = `alert ${isDanger ? 'alert-danger' : 'alert-warning'} rounded-4 py-2 px-3 mb-2 small fw-semibold`;
+            div.textContent = rec;
+            safetyBox.appendChild(div);
+        });
+
+        document.getElementById('dosageAgeBadge').textContent = data.age_group_label || 'Dosage Reference';
+        document.getElementById('dosageHeroText').textContent = data.dosage || 'Consult a doctor or pharmacist';
+        document.getElementById('medicineHeroText').textContent = data.medicine || '';
+        document.getElementById('medicineInfo').textContent = data.medicine || 'Consult a clinician';
+        document.getElementById('dosageInfo').textContent = `${data.age_group_label || 'Reference'}: ${data.dosage || 'Consult clinician'}`;
+        document.getElementById('precautionsInfo').textContent = data.precautions || '';
+        const workouts = (data.workout || []).join(', ');
+        document.getElementById('lifestyleInfo').textContent = `Diet: ${data.diet || 'Stay hydrated'} · Activity: ${workouts || 'Rest'}`;
+        document.getElementById('contraInfo').textContent = data.contraindications || 'None known';
+        document.getElementById('emergSigns').textContent = data.emergency_signs || 'Sudden worsening, chest pain, or trouble breathing';
+        document.getElementById('diagTests').textContent = data.diagnostic_tests || 'Ask your doctor about targeted evaluation';
+        document.getElementById('altTherapies').textContent = data.alternative_therapies || 'Rest and hydration';
+
+        renderDifferentialChart(data.differential || []);
+        const attnBox = document.getElementById('attnTokensBox');
+        attnBox.textContent = '';
+        const tokens = (data.explainability && data.explainability.token_attention) || [];
+        const maxW = Math.max(...tokens.map(t => t.weight), 0.01);
+        tokens.forEach(t => {
+            const span = document.createElement('span');
+            span.className = 'attn-token';
+            const alpha = Math.min(0.85, 0.12 + (t.weight / maxW) * 0.7);
+            span.style.backgroundColor = `rgba(13, 148, 136, ${alpha.toFixed(2)})`;
+            span.style.color = alpha > 0.45 ? '#ffffff' : 'var(--text)';
+            span.textContent = `${t.token} (${(t.weight * 100).toFixed(0)}%)`;
+            attnBox.appendChild(span);
+        });
+
+        const salBox = document.getElementById('saliencyBox');
+        salBox.textContent = '';
+        const attrs = (data.explainability && data.explainability.symptom_attribution) || [];
+        attrs.forEach(a => {
+            const p = document.createElement('div');
+            p.className = 'small';
+            p.style.color = 'var(--muted)';
+            p.textContent = `• ${a.symptom} (${a.polarity}): impact ${a.impact >= 0 ? '+' : ''}${a.impact.toFixed(2)}`;
+            salBox.appendChild(p);
+        });
+
+        if (!isInlineUpdate) {
+            resBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
+    }
 
-        // Handle profile form submission
-        document.getElementById('profileForm').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            const form = this;
-            const submitBtn = form.querySelector('button[type="submit"]');
-            
-            try {
-                submitBtn.disabled = true;
-                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Saving...';
-                
-                const response = await fetch(form.action, {
-                    method: 'POST',
-                    body: new FormData(form),
-                    headers: {
-                        'X-CSRFToken': document.querySelector('input[name="csrf_token"]').value
-                    }
-                });
-                
-                const data = await response.json();
-                
-                if (data.status === "success") {
-                    showFlashMessage(data.message, 'success');
-                    // Reload the page to reflect changes
-                    setTimeout(() => location.reload(), 1000);
-                } else {
-                    showFlashMessage(data.message || 'Update failed', 'danger');
-                }
-            } catch (error) {
-                showFlashMessage('Network error. Please try again.', 'danger');
-            } finally {
-                submitBtn.disabled = false;
-                submitBtn.textContent = 'Save Changes';
+    function renderDifferentialChart(diff) {
+        const ctx = document.getElementById('diffChart').getContext('2d');
+        if (diffChartInst) diffChartInst.destroy();
+        const isDark = document.body.classList.contains('dark-mode');
+        const txt = isDark ? '#e2e8f0' : '#0f172a';
+        diffChartInst = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: diff.map(d => d.disease),
+                datasets: [
+                    { label: 'Hybrid (%)', data: diff.map(d => d.hybrid_probability), backgroundColor: 'rgba(13, 148, 136, 0.85)' },
+                    { label: 'PyTorch DL (%)', data: diff.map(d => d.dl_probability), backgroundColor: 'rgba(2, 132, 199, 0.85)' },
+                    { label: 'ML Ensemble (%)', data: diff.map(d => d.ml_probability), backgroundColor: 'rgba(139, 92, 246, 0.80)' }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, max: 100, ticks: { color: txt } }, x: { ticks: { color: txt } } },
+                plugins: { legend: { labels: { color: txt } } }
             }
         });
+    }
 
-        // Handle medical info form submission
-        document.getElementById('medicalForm').addEventListener('submit', async function(e) {
-            e.preventDefault();
-            const form = this;
-            const submitBtn = form.querySelector('button[type="submit"]');
-            
-            try {
-                submitBtn.disabled = true;
-                submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Saving...';
-                
-                const response = await fetch(form.action, {
-                    method: 'POST',
-                    body: new FormData(form),
-                    headers: {
-                        'X-CSRFToken': document.querySelector('input[name="csrf_token"]').value
-                    }
-                });
-                
-                const data = await response.json();
-                
-                if (data.status === "success") {
-                    showFlashMessage(data.message, 'success');
-                    // Reload the page to reflect changes
-                    setTimeout(() => location.reload(), 1000);
-                } else {
-                    showFlashMessage(data.message || 'Update failed', 'danger');
-                }
-            } catch (error) {
-                showFlashMessage('Network error. Please try again.', 'danger');
-            } finally {
-                submitBtn.disabled = false;
-                submitBtn.textContent = 'Save Changes';
+    function renderBenchmarkChart() {
+        const el = document.getElementById('benchmarkChart');
+        if (!el || !METRICS_DATA.benchmarks) return;
+        if (benchChartInst) benchChartInst.destroy();
+        const isDark = document.body.classList.contains('dark-mode');
+        const txt = isDark ? '#e2e8f0' : '#0f172a';
+        const rows = METRICS_DATA.benchmarks;
+        benchChartInst = new Chart(el.getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: rows.map(r => r.model),
+                datasets: [
+                    { label: 'Accuracy (%)', data: rows.map(r => r.accuracy), backgroundColor: 'rgba(13, 148, 136, 0.85)' },
+                    { label: 'Macro-F1 (%)', data: rows.map(r => r.macro_f1), backgroundColor: 'rgba(2, 132, 199, 0.85)' },
+                    { label: 'Top-3 (%)', data: rows.map(r => r.top3_accuracy), backgroundColor: 'rgba(139, 92, 246, 0.80)' }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, max: 100, ticks: { color: txt } }, x: { ticks: { color: txt } } },
+                plugins: { legend: { labels: { color: txt } } }
             }
         });
-    </script>
+    }
+
+    async function loadHistory() {
+        const wrap = document.getElementById('historyTableWrap');
+        wrap.textContent = 'Loading...';
+        try {
+            const resp = await fetch('{{ url_for("api_history") }}');
+            const data = await resp.json();
+            const rows = data.history || [];
+            if (!rows.length) {
+                wrap.textContent = 'No saved checks yet. Run a symptom check to keep a log here.';
+                return;
+            }
+            const table = document.createElement('table');
+            table.className = 'table table-sm align-middle';
+            const thead = document.createElement('thead');
+            const hRow = document.createElement('tr');
+            ['Date', 'What You Shared', 'Top Match', 'Confidence', 'Urgency', ''].forEach(h => {
+                const th = document.createElement('th');
+                th.textContent = h;
+                hRow.appendChild(th);
+            });
+            thead.appendChild(hRow);
+            table.appendChild(thead);
+
+            const tbody = document.createElement('tbody');
+            rows.forEach(r => {
+                const tr = document.createElement('tr');
+                [r.created_at, r.symptoms_input, r.predicted_disease, `${Math.round(r.probability)}%`, r.triage_urgency.toUpperCase()].forEach(val => {
+                    const td = document.createElement('td');
+                    td.className = 'small';
+                    td.textContent = val;
+                    tr.appendChild(td);
+                });
+                const actTd = document.createElement('td');
+                const delBtn = document.createElement('button');
+                delBtn.className = 'btn btn-outline-danger btn-sm rounded-pill py-0 px-2';
+                delBtn.textContent = 'Remove';
+                delBtn.onclick = async () => {
+                    await fetch(`/api/history/${r.id}`, { method: 'DELETE', headers: { 'X-CSRFToken': csrfToken } });
+                    loadHistory();
+                };
+                actTd.appendChild(delBtn);
+                tr.appendChild(actTd);
+                tbody.appendChild(tr);
+            });
+            table.appendChild(tbody);
+            wrap.textContent = '';
+            wrap.appendChild(table);
+        } catch (err) {
+            wrap.textContent = 'Failed to load past checks.';
+        }
+    }
+
+    function wireJsonForm(formId) {
+        const form = document.getElementById(formId);
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const resp = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    headers: { 'X-CSRFToken': csrfToken }
+                });
+                const data = await resp.json();
+                flash(data.message || 'Saved.', data.status === 'success' ? 'success' : 'danger');
+            } catch (err) {
+                flash('Failed to save changes.', 'danger');
+            }
+        });
+    }
+    wireJsonForm('profileForm');
+    wireJsonForm('medicalForm');
+
+    function setRating(n) {
+        currentRating = n;
+        document.querySelectorAll('.star-btn').forEach((btn, idx) => btn.classList.toggle('active', idx < n));
+    }
+
+    document.getElementById('feedbackForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const message = document.getElementById('feedbackMsg').value.trim();
+        try {
+            const resp = await fetch('{{ url_for("submit_feedback") }}', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+                body: JSON.stringify({ rating: currentRating, message })
+            });
+            const data = await resp.json();
+            flash(data.message, data.status === 'success' ? 'success' : 'danger');
+            if (data.status === 'success') {
+                document.getElementById('feedbackMsg').value = '';
+                setRating(0);
+            }
+        } catch (err) {
+            flash('Failed to send feedback.', 'danger');
+        }
+    });
+</script>
 </body>
 </html>

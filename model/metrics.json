@@ -1,0 +1,76 @@
+{
+  "dataset": {
+    "canonical_conditions": 49,
+    "canonical_symptoms": 136,
+    "train_samples": 1994,
+    "val_samples": 392,
+    "test_samples": 490,
+    "split_strategy": "Template-disjoint + lay-synonym-disjoint + typo-augmented test split"
+  },
+  "dl_architecture": {
+    "name": "ClinicalAttentionNet",
+    "sequence_branch": "Token Embedding (64d) -> BiGRU (64d x 2) -> Additive Self-Attention",
+    "structured_branch": "Multi-Hot Pos/Neg Clinical Encoder (272d -> 128d LayerNorm-GELU MLP)",
+    "classifier_head": "256d Residual Fusion Block + Label Smoothing + Validation Temperature Scaling",
+    "learned_temperature": 0.8031,
+    "vocab_size": 298
+  },
+  "benchmarks": [
+    {
+      "model": "Legacy Char-NGram Cosine Baseline",
+      "accuracy": 45.1,
+      "macro_f1": 41.66,
+      "top3_accuracy": 57.76,
+      "log_loss": null
+    },
+    {
+      "model": "Logistic Regression (TF-IDF + Clinical)",
+      "accuracy": 88.37,
+      "macro_f1": 88.36,
+      "top3_accuracy": 98.16,
+      "log_loss": 0.3124
+    },
+    {
+      "model": "Calibrated LinearSVC",
+      "accuracy": 86.94,
+      "macro_f1": 87.28,
+      "top3_accuracy": 97.55,
+      "log_loss": 0.5542
+    },
+    {
+      "model": "Random Forest (300 trees)",
+      "accuracy": 70.61,
+      "macro_f1": 73.46,
+      "top3_accuracy": 86.94,
+      "log_loss": 1.882
+    },
+    {
+      "model": "Classical ML Ensemble",
+      "accuracy": 88.37,
+      "macro_f1": 88.49,
+      "top3_accuracy": 97.96,
+      "log_loss": 0.5959
+    },
+    {
+      "model": "PyTorch ClinicalAttentionNet (DL)",
+      "accuracy": 86.33,
+      "macro_f1": 86.36,
+      "top3_accuracy": 97.14,
+      "log_loss": 0.4186
+    },
+    {
+      "model": "Hybrid NLP + ML + DL Stack",
+      "accuracy": 87.76,
+      "macro_f1": 87.82,
+      "top3_accuracy": 97.76,
+      "log_loss": 0.4564
+    }
+  ],
+  "negation_robustness_pct": {
+    "legacy_baseline": 80.0,
+    "ml_ensemble": 100.0,
+    "pytorch_dl": 100.0,
+    "hybrid_stack": 100.0
+  },
+  "training_seconds": 95.84
+}

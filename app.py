@@ -1,362 +1,687 @@
-from flask import Flask, request, jsonify, session, redirect, url_for, render_template, flash
-from flask_sqlalchemy import SQLAlchemy
+"""
+MediTrack — Personal Health & Symptom Triage Web Application
+Combines Clinical NLP (spaCy + NegEx + Fuzzy Ontology), Classical ML Ensemble,
+and PyTorch ClinicalAttentionNet with Real Local + Google OAuth 2.0 Authentication.
+"""
+
+from datetime import datetime, timezone
+from functools import wraps
+import json
+import logging
+import os
+from pathlib import Path
+import secrets
+import threading
+from urllib.parse import urlencode
+
+from dotenv import load_dotenv
+from flask import Flask, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFProtect
-from werkzeug.security import generate_password_hash, check_password_hash
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token as google_id_token
 import pandas as pd
-import logging
-from functools import wraps
-import os
+import requests as http_requests
+from werkzeug.middleware.proxy_fix import ProxyFix
 
-# Configure logging
+from forms import MedicalHistoryForm, ProfileUpdateForm, RegistrationForm
+from ml_engine.nlp_pipeline import CANONICAL_SYMPTOMS
+from models import Feedback, TriageHistory, User, db
+
+
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Initialize Flask app
+
+def _load_or_create_secret(instance_path: str) -> str:
+    env_key = os.environ.get("SECRET_KEY")
+    if env_key:
+        return env_key
+    secret_file = Path(instance_path) / ".secret_key"
+    secret_file.parent.mkdir(parents=True, exist_ok=True)
+    if secret_file.exists():
+        val = secret_file.read_text(encoding="utf-8").strip()
+        if len(val) >= 32:
+            return val
+    generated = secrets.token_hex(32)
+    try:
+        secret_file.write_text(generated, encoding="utf-8")
+    except OSError:
+        pass
+    return generated
+
+
 app = Flask(__name__)
-app.secret_key = os.environ.get('SECRET_KEY') or "7d02cda47055b0492da796d8dd9e67b66f3d83b43c2ef44b7f0a2c6e6e66f037"
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(app.instance_path, 'users.db')
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-app.config['WTF_CSRF_SECRET_KEY'] = os.environ.get('CSRF_SECRET') or "super_secure_csrf_key"
-app.config['PERMANENT_SESSION_LIFETIME'] = 3600  # 1 hour session lifetime
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+try:
+    os.makedirs(app.instance_path, exist_ok=True)
+except OSError:
+    pass
 
-# Ensure instance folder exists
-os.makedirs(app.instance_path, exist_ok=True)
+data_dir = os.environ.get("DATA_DIR") or app.instance_path
+try:
+    os.makedirs(data_dir, exist_ok=True)
+except OSError:
+    data_dir = "/tmp/meditrack_data"
+    os.makedirs(data_dir, exist_ok=True)
 
-# Initialize extensions
-db = SQLAlchemy(app)
+app.secret_key = _load_or_create_secret(data_dir)
+app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///" + os.path.join(data_dir, "users.db")
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.config["WTF_CSRF_SECRET_KEY"] = os.environ.get("CSRF_SECRET") or app.secret_key
+app.config["PERMANENT_SESSION_LIFETIME"] = 3600
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+db.init_app(app)
 migrate = Migrate(app, db)
 csrf = CSRFProtect(app)
 
-# Constants
-DISEASE_DATA_PATH = 'final_optimized_medical_dataset.csv'
-MIN_SYMPTOM_MATCH = 1
-HIGH_SEVERITY_THRESHOLD = 7
+class _LazyTriageEngine:
+    """Delays heavy torch/sklearn model loading until first inference or background warmup."""
 
-# User Model
-class User(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    username = db.Column(db.String(150), unique=True, nullable=False)
-    password = db.Column(db.String(200), nullable=False)
-    allergies = db.Column(db.String(500))
-    medical_conditions = db.Column(db.String(500))
-    past_medications = db.Column(db.String(500))
-    age = db.Column(db.Integer, nullable=False)
-    height = db.Column(db.Integer)
-    weight = db.Column(db.Integer)
-    gender = db.Column(db.String(50))
+    def __init__(self) -> None:
+        self._engine = None
+        self._lock = threading.Lock()
+        self._metrics_cache = None
+        self._symptoms_cache = None
 
-class DiseasePredictor:
-    _instance = None
-    
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance.initialize()
-        return cls._instance
-    
-    def initialize(self):
-        try:
-            self.data = pd.read_csv(DISEASE_DATA_PATH, on_bad_lines='skip')
-            self.data.fillna('', inplace=True)
-            self._preprocess_data()
-            logger.info("Dataset loaded and preprocessed successfully")
-        except Exception as e:
-            logger.error(f"Error initializing predictor: {str(e)}")
-            self.data = pd.DataFrame()
+    def _get(self):
+        if self._engine is None:
+            with self._lock:
+                if self._engine is None:
+                    from ml_engine.triage_engine import ClinicalTriageEngine
+                    self._engine = ClinicalTriageEngine()
+        return self._engine
 
-    def _preprocess_data(self):
-        symptom_cols = [col for col in self.data.columns if col.startswith('Symptom_')]
-        self.data['Symptoms'] = self.data[symptom_cols].astype(str).agg(','.join, axis=1)
-        self.data['Symptoms'] = self.data['Symptoms'].str.lower().str.split(',').apply(
-            lambda x: [s.strip() for s in x if s.strip() and s != 'nan']
-        )
-        
-        precaution_cols = [col for col in self.data.columns if col.startswith('Precaution_')]
-        self.data['Precautions'] = self.data[precaution_cols].astype(str).agg(', '.join, axis=1)
-    
-    def predict(self, user_input, user_profile):
-        if self.data.empty:
-            logger.error("Medical dataset not loaded")
-            return {"message": "System is initializing. Please try again shortly."}, False
-        
-        try:
-            symptoms = [s.strip().lower() for s in user_input.split(',') if s.strip()]
-            if not symptoms:
-                return {"message": "Please enter at least one valid symptom"}, False
-            
-            self.data['match_score'] = self.data['Symptoms'].apply(
-                lambda x: len(set(x) & set(symptoms))
-            )
-            
-            max_match = self.data['match_score'].max()
-            if max_match < MIN_SYMPTOM_MATCH:
-                return {"message": "No strong matches found. Try more specific symptoms."}, False
-            
-            best_match = self.data.loc[self.data['match_score'].idxmax()]
-            return self._format_result(best_match, symptoms, user_profile), True
-        
-        except Exception as e:
-            logger.error(f"Prediction error: {str(e)}")
-            return {"message": "System is processing your request. Please try again."}, False
-    
-    def _format_result(self, disease_data, user_symptoms, user_profile):
-        age_group = "Child" if user_profile['age'] < 18 else "Adult"
-        med_key = 'Medicine_y' if age_group == "Child" else 'Medicine_x'
-        dosage_key = 'Dosage_y' if age_group == "Child" else 'Dosage_x'
-        
-        matched_symptoms = set(user_symptoms) & set(disease_data['Symptoms'])
-        probability = min(100, round(len(matched_symptoms) / len(set(user_symptoms)) * 100, 2))
-        
-        recommendations = []
-        medicine = disease_data.get(med_key, 'Consult doctor')
-        dosage = disease_data.get(dosage_key, 'Consult doctor')
-        
-        if user_profile['allergies'] and self._check_allergy(medicine, user_profile['allergies']):
-            recommendations.append(f"⚠️ Allergy warning for {medicine}")
-            alt_med = disease_data.get('Alternative_Therapies', 'Consult doctor for alternatives')
-            recommendations.append(f"💊 Alternative: {alt_med}")
-            medicine = "Consult doctor (allergy risk)"
-            dosage = "Consult doctor"
-        
-        if int(disease_data.get('Severity_Score', 0)) >= HIGH_SEVERITY_THRESHOLD:
-            recommendations.append("🚨 High severity - seek immediate care")
-        
-        if not recommendations:
-            recommendations.append("✅ Follow standard treatment guidelines")
-            recommendations.append("🩺 Monitor symptoms and consult doctor if they worsen")
-        
-        return {
-            "disease": disease_data.get('Disease', 'Unknown condition'),
-            "description": disease_data.get('Description', 'Consult healthcare professional'),
-            "probability": probability,
-            "medicine": medicine,
-            "dosage": dosage,
-            "precautions": disease_data.get('Precautions', 'General health precautions recommended'),
-            "workout": [w for w in disease_data.get('Workout', '').split(',') if w.strip()],
-            "severity": min(10, int(disease_data.get('Severity_Score', 5))),
-            "recommendations": recommendations
-        }
-    
-    def _check_allergy(self, medication, allergies):
-        if not medication or not allergies:
-            return False
-        return any(
-            med.strip().lower() in allergies.lower() 
-            for med in medication.split(',')
-        )
+    @property
+    def is_ready(self) -> bool:
+        return self._engine is not None and self._engine.is_ready
 
-# Initialize predictor singleton
-predictor = DiseasePredictor()
+    @property
+    def disease_info(self):
+        return self._get().disease_info
 
-# Decorators
+    @property
+    def metrics(self) -> dict:
+        if self._engine is not None:
+            return self._engine.metrics
+        if self._metrics_cache is None:
+            mp = BASE_DIR / "model" / "metrics.json"
+            self._metrics_cache = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
+        return self._metrics_cache
+
+    def available_symptoms(self) -> list:
+        if self._engine is not None:
+            return self._engine.available_symptoms()
+        if self._symptoms_cache is None:
+            kb = BASE_DIR / "data" / "clinical_knowledge_base.csv"
+            if kb.exists():
+                df = pd.read_csv(kb).fillna("")
+                s_set = set(CANONICAL_SYMPTOMS)
+                for row_s in df["all_symptoms"]:
+                    for item in str(row_s).split(";"):
+                        val = " ".join(item.strip().lower().replace("_", " ").split())
+                        if val:
+                            s_set.add(val)
+                self._symptoms_cache = sorted(s_set)
+            else:
+                self._symptoms_cache = list(CANONICAL_SYMPTOMS)
+        return self._symptoms_cache
+
+    def predict(self, *args, **kwargs):
+        return self._get().predict(*args, **kwargs)
+
+
+triage_engine = _LazyTriageEngine()
+
+
+def start_background_warmup() -> None:
+    t = threading.Thread(target=triage_engine._get, daemon=True)
+    t.start()
+
+
+def _google_creds():
+    cid = (os.environ.get("GOOGLE_CLIENT_ID") or "").strip()
+    csec = (os.environ.get("GOOGLE_CLIENT_SECRET") or "").strip()
+    return cid, csec
+
+
+def google_oauth_enabled() -> bool:
+    cid, csec = _google_creds()
+    return bool(cid and csec)
+
+
+def _google_redirect_uri() -> str:
+    uri = url_for("google_callback", _external=True)
+    if request.host.endswith(".embarko.app") and uri.startswith("http://"):
+        uri = "https://" + uri[len("http://"):]
+    return uri
+
+
+def _ensure_schema() -> None:
+    try:
+        with app.app_context():
+            db.create_all()
+            conn = db.engine.raw_connection()
+            try:
+                cols = {row[1] for row in conn.execute("PRAGMA table_info(user)").fetchall()}
+                alter_statements = [
+                    ("email", "ALTER TABLE user ADD COLUMN email VARCHAR(255)"),
+                    ("full_name", "ALTER TABLE user ADD COLUMN full_name VARCHAR(150) DEFAULT ''"),
+                    ("avatar_url", "ALTER TABLE user ADD COLUMN avatar_url VARCHAR(500) DEFAULT ''"),
+                    ("auth_provider", "ALTER TABLE user ADD COLUMN auth_provider VARCHAR(32) DEFAULT 'local'"),
+                    ("google_sub", "ALTER TABLE user ADD COLUMN google_sub VARCHAR(255)"),
+                    ("profile_completed", "ALTER TABLE user ADD COLUMN profile_completed BOOLEAN DEFAULT 1"),
+                    ("created_at", "ALTER TABLE user ADD COLUMN created_at DATETIME"),
+                    ("last_login_at", "ALTER TABLE user ADD COLUMN last_login_at DATETIME"),
+                ]
+                for col_name, stmt in alter_statements:
+                    if col_name not in cols:
+                        conn.execute(stmt)
+                conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_user_email ON user(email)")
+                conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS ix_user_google_sub ON user(google_sub)")
+                conn.commit()
+            finally:
+                conn.close()
+    except Exception as exc:
+        logger.error("Schema initialization warning: %s", exc, exc_info=True)
+
+
+_ensure_schema()
+
+
 def login_required(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        if 'user_id' not in session:
-            flash('Please login to access this page', 'warning')
-            return redirect(url_for('index'))
+        if "user_id" not in session:
+            if request.is_json or request.headers.get("X-Requested-With") == "XMLHttpRequest":
+                return jsonify({"status": "error", "message": "Authentication required"}), 401
+            flash("Please sign in to access your health dashboard.", "warning")
+            return redirect(url_for("index"))
         return f(*args, **kwargs)
+
     return decorated
 
-# Routes
-@app.route('/')
-def index():
-    return render_template('index.html')
 
-@app.route('/login', methods=['POST'])
-@csrf.exempt
-def login():
-    username = request.form.get('username')
-    password = request.form.get('password')
-    
-    if not username or not password:
-        return jsonify({"status": "error", "message": "Username and password required"}), 400
-    
-    user = User.query.filter_by(username=username).first()
-    
-    if not user:
-        return jsonify({
-            "status": "error", 
-            "message": "Invalid credentials"
-        }), 401
-    
-    if not check_password_hash(user.password, password):
-        return jsonify({
-            "status": "error", 
-            "message": "Invalid credentials"
-        }), 401
-    
-    session['user_id'] = user.id
-    session.permanent = True
-    
+@app.route("/")
+def index():
+    if "user_id" in session and db.session.get(User, session["user_id"]):
+        return redirect(url_for("dashboard"))
+    return render_template("index.html", google_enabled=google_oauth_enabled())
+
+
+@app.route("/health")
+def health():
+    artifacts_present = (
+        (
+            (BASE_DIR / "model" / "clinical_attention_net.pt").exists()
+            or (BASE_DIR / "model" / "clinical_attention_weights.npz").exists()
+        )
+        and (BASE_DIR / "model" / "classical_ml_ensemble.joblib").exists()
+    )
     return jsonify({
-        "status": "success",
-        "redirect": url_for('dashboard')
+        "status": "ok",
+        "models_ready": triage_engine.is_ready or artifacts_present,
+        "models_loaded": triage_engine.is_ready,
+        "conditions_count": triage_engine.metrics.get("dataset", {}).get("canonical_conditions", 49),
+        "google_oauth_configured": google_oauth_enabled(),
     })
 
-@app.route('/dashboard')
-@login_required
-def dashboard():
-    user = User.query.get(session['user_id'])
-    if not user:
-        flash('Session expired. Please login again.', 'warning')
-        return redirect(url_for('index'))
-    return render_template('dashboard.html', user=user)
 
-@app.route('/logout')
-def logout():
-    session.clear()
-    flash('You have been logged out successfully', 'success')
-    return redirect(url_for('index'))
-
-@app.route('/register', methods=['POST'])
-def register():
-    try:
-        required_fields = ['username', 'password', 'age']
-        if any(field not in request.form for field in required_fields):
-            return jsonify({"status": "error", "message": "Missing required fields"}), 400
-            
-        if User.query.filter_by(username=request.form['username']).first():
-            return jsonify({
-                "status": "error", 
-                "message": "Username already exists"
-            }), 400
-            
-        user = User(
-            username=request.form['username'],
-            password=generate_password_hash(request.form['password']),
-            age=int(request.form.get('age', 0)),
-            height=int(request.form.get('height', 0)),
-            weight=int(request.form.get('weight', 0)),
-            gender=request.form.get('gender', 'other'),
-            allergies='',
-            medical_conditions='',
-            past_medications=''
+@app.route("/auth/google")
+def google_login():
+    cid, _ = _google_creds()
+    if not google_oauth_enabled():
+        flash(
+            "Google Sign-In is ready once GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are added to your .env file (see .env.example).",
+            "info",
         )
-        
+        return redirect(url_for("index"))
+
+    state = secrets.token_urlsafe(24)
+    session["oauth_state"] = state
+    redirect_uri = _google_redirect_uri()
+    params = {
+        "client_id": cid,
+        "redirect_uri": redirect_uri,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "prompt": "select_account",
+        "access_type": "online",
+    }
+    return redirect("https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(params))
+
+
+@app.route("/auth/google/callback")
+def google_callback():
+    cid, csec = _google_creds()
+    if not google_oauth_enabled():
+        flash("Google OAuth is not configured.", "warning")
+        return redirect(url_for("index"))
+
+    expected_state = session.pop("oauth_state", None)
+    returned_state = request.args.get("state")
+    if not expected_state or not returned_state or not secrets.compare_digest(expected_state, returned_state):
+        flash("Invalid OAuth state. Please try signing in with Google again.", "danger")
+        return redirect(url_for("index"))
+
+    if request.args.get("error"):
+        flash(f"Google sign-in was cancelled or denied ({request.args.get('error')}).", "warning")
+        return redirect(url_for("index"))
+
+    code = request.args.get("code")
+    if not code:
+        flash("Missing authorization code from Google.", "danger")
+        return redirect(url_for("index"))
+
+    try:
+        token_resp = http_requests.post(
+            "https://oauth2.googleapis.com/token",
+            data={
+                "code": code,
+                "client_id": cid,
+                "client_secret": csec,
+                "redirect_uri": _google_redirect_uri(),
+                "grant_type": "authorization_code",
+            },
+            timeout=10,
+        )
+        token_resp.raise_for_status()
+        tokens = token_resp.json()
+        raw_id_token = tokens.get("id_token")
+        if not raw_id_token:
+            flash("Google did not return an ID token.", "danger")
+            return redirect(url_for("index"))
+
+        id_info = google_id_token.verify_oauth2_token(
+            raw_id_token, google_requests.Request(), cid
+        )
+        sub = id_info["sub"]
+        email = (id_info.get("email") or "").strip().lower()
+        name = (id_info.get("name") or email.split("@")[0] or "User").strip()
+        picture = (id_info.get("picture") or "").strip()
+
+        user = User.query.filter_by(google_sub=sub).first()
+        if not user and email:
+            user = User.query.filter_by(email=email).first()
+
+        if not user:
+            base_uname = (email.split("@")[0] if email else name).lower().replace(" ", "_")[:36] or "user"
+            uname = base_uname
+            suffix = 1
+            while User.query.filter_by(username=uname).first():
+                uname = f"{base_uname}_{suffix}"
+                suffix += 1
+            user = User(
+                username=uname,
+                email=email or None,
+                full_name=name,
+                avatar_url=picture,
+                auth_provider="google",
+                google_sub=sub,
+                profile_completed=False,
+                age=25,
+                gender="other",
+            )
+            user.set_password(secrets.token_urlsafe(24))
+            db.session.add(user)
+        else:
+            user.google_sub = sub
+            user.auth_provider = "google"
+            if name:
+                user.full_name = name
+            if picture:
+                user.avatar_url = picture
+            if email and not user.email:
+                user.email = email
+
+        user.last_login_at = datetime.now(timezone.utc)
+        db.session.commit()
+
+        session["user_id"] = user.id
+        session.permanent = True
+        if not user.profile_completed:
+            flash("Welcome! Please confirm your age and allergies in My Health Profile for personalized safety checks.", "info")
+        return redirect(url_for("dashboard"))
+    except Exception as exc:
+        db.session.rollback()
+        logger.error("Google OAuth callback error: %s", exc, exc_info=True)
+        flash("Could not complete Google sign-in. Please try again.", "danger")
+        return redirect(url_for("index"))
+
+
+@app.route("/login", methods=["POST"])
+def login():
+    identifier = (request.form.get("username") or "").strip()
+    password = request.form.get("password") or ""
+
+    if not identifier or not password:
+        return jsonify({"status": "error", "message": "Username/email and password are required."}), 400
+
+    user = User.query.filter(
+        (User.username == identifier) | (User.email == identifier.lower())
+    ).first()
+    if not user or not user.check_password(password):
+        return jsonify({"status": "error", "message": "Invalid credentials."}), 401
+
+    user.last_login_at = datetime.now(timezone.utc)
+    db.session.commit()
+    session["user_id"] = user.id
+    session.permanent = True
+    return jsonify({"status": "success", "redirect": url_for("dashboard")})
+
+
+@app.route("/demo_login", methods=["POST"])
+def demo_login():
+    """Creates/logs into a sample patient profile for 1-click evaluation."""
+    demo_user = User.query.filter_by(username="demo_patient").first()
+    if not demo_user:
+        demo_user = User(
+            username="demo_patient",
+            full_name="Alex Rivera (Demo)",
+            email="demo@meditrack.local",
+            auth_provider="local",
+            profile_completed=True,
+            age=34,
+            gender="female",
+            weight=64.0,
+            height=165.0,
+            allergies="Penicillin",
+            medical_conditions="Asthma",
+            past_medications="Albuterol inhaler",
+        )
+        demo_user.set_password(secrets.token_urlsafe(16))
+        db.session.add(demo_user)
+    demo_user.last_login_at = datetime.now(timezone.utc)
+    db.session.commit()
+
+    session["user_id"] = demo_user.id
+    session.permanent = True
+    return jsonify({"status": "success", "redirect": url_for("dashboard")})
+
+
+@app.route("/register", methods=["POST"])
+def register():
+    form = RegistrationForm(request.form)
+    if not form.validate():
+        errors = {field: errs[0] for field, errs in form.errors.items()}
+        first_msg = next(iter(errors.values()), "Please check your registration details.")
+        return jsonify({"status": "error", "message": first_msg, "errors": errors}), 400
+
+    username = form.username.data.strip()
+    email = (form.email.data or "").strip().lower() or None
+    full_name = (form.full_name.data or "").strip()
+
+    if User.query.filter_by(username=username).first():
+        return jsonify({"status": "error", "message": "Username already exists."}), 400
+    if email and User.query.filter_by(email=email).first():
+        return jsonify({"status": "error", "message": "An account with this email already exists."}), 400
+
+    try:
+        user = User(
+            username=username,
+            email=email,
+            full_name=full_name or username,
+            auth_provider="local",
+            profile_completed=True,
+            age=form.age.data,
+            height=form.height.data or 170.0,
+            weight=form.weight.data or 70.0,
+            gender=form.gender.data,
+            allergies="",
+            medical_conditions="",
+            past_medications="",
+        )
+        user.set_password(form.password.data)
         db.session.add(user)
         db.session.commit()
-        
-        return jsonify({
-            "status": "success",
-            "message": "Registration successful. Please login."
-        })
-    except Exception as e:
+        return jsonify({"status": "success", "message": "Account created! You can now sign in."})
+    except Exception as exc:
         db.session.rollback()
-        return jsonify({
-            "status": "error", 
-            "message": f"Registration failed: {str(e)}"
-        }), 400
+        logger.error("Registration failed: %s", exc)
+        return jsonify({"status": "error", "message": "Registration failed. Please try again."}), 500
 
-@app.route('/predict', methods=['POST'])
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    flash("You have been signed out safely.", "success")
+    return redirect(url_for("index"))
+
+
+@app.route("/dashboard")
 @login_required
-@csrf.exempt
+def dashboard():
+    user = db.session.get(User, session["user_id"])
+    if not user:
+        session.clear()
+        flash("Session expired. Please sign in again.", "warning")
+        return redirect(url_for("index"))
+
+    recent_history = (
+        TriageHistory.query.filter_by(user_id=user.id)
+        .order_by(TriageHistory.created_at.desc())
+        .limit(15)
+        .all()
+    )
+    return render_template(
+        "dashboard.html",
+        user=user,
+        symptoms=triage_engine.available_symptoms(),
+        metrics=triage_engine.metrics,
+        history=recent_history,
+    )
+
+
+@app.route("/predict", methods=["POST"])
+@login_required
 def predict():
     try:
-        user = User.query.get(session['user_id'])
+        user = db.session.get(User, session["user_id"])
         if not user:
-            return jsonify({"status": "error", "message": "Session expired. Please login again."}), 401
+            return jsonify({"status": "error", "message": "Session expired."}), 401
 
-        symptoms = request.form.get('symptoms', '').strip()
+        if request.is_json:
+            payload = request.get_json(silent=True) or {}
+            symptoms = str(payload.get("symptoms", "")).strip()
+            confirmed = payload.get("confirmed_symptoms") or []
+            denied = payload.get("denied_symptoms") or []
+        else:
+            symptoms = (request.form.get("symptoms") or "").strip()
+            confirmed = request.form.getlist("confirmed_symptoms")
+            denied = request.form.getlist("denied_symptoms")
+
         if not symptoms:
-            return jsonify({"status": "error", "message": "Please enter symptoms"}), 400
+            return jsonify({"status": "error", "message": "Please describe your symptoms."}), 400
 
         user_profile = {
-            'age': user.age,
-            'allergies': user.allergies or '',
-            'medical_conditions': user.medical_conditions or '',
-            'past_medications': user.past_medications or ''
+            "age": user.age,
+            "allergies": user.allergies or "",
+            "medical_conditions": user.medical_conditions or "",
+            "past_medications": user.past_medications or "",
         }
-        
-        result, success = predictor.predict(symptoms, user_profile)
-        
+
+        result, success = triage_engine.predict(
+            symptoms,
+            user_profile=user_profile,
+            confirmed_symptoms=confirmed,
+            denied_symptoms=denied,
+        )
+
         if not success:
             return jsonify({
                 "status": "info",
-                "message": result.get("message", "No strong matches found"),
-                "data": None
+                "message": result.get("message", "No strong matches found."),
+                "nlp": result.get("nlp"),
+                "data": None,
             })
 
-        medical_history_match = False
-        if user.medical_conditions and result.get('disease'):
-            user_conditions = [c.strip().lower() for c in user.medical_conditions.split(',')]
-            disease_lower = result['disease'].lower()
-            medical_history_match = any(
-                condition in disease_lower or disease_lower in condition
-                for condition in user_conditions
-                if condition
-            )
-            if medical_history_match and 'recommendations' in result:
-                result['recommendations'].insert(0, "⚠️ History match - consult your doctor")
+        entry = TriageHistory(
+            user_id=user.id,
+            symptoms_input=symptoms[:1000],
+            positive_symptoms=", ".join(result["nlp"]["effective_positive_symptoms"]),
+            negated_symptoms=", ".join(result["nlp"]["effective_negated_symptoms"]),
+            predicted_disease=result["disease"],
+            probability=float(result["probability"]),
+            triage_urgency=result["triage_urgency"],
+            severity=int(result["severity"]),
+            differential_json=json.dumps(result["differential"]),
+        )
+        db.session.add(entry)
+        db.session.commit()
 
-        return jsonify({
-            "status": "success",
-            "data": {
-                **result,
-                "medical_history_match": medical_history_match
-            }
-        })
+        result["history_id"] = entry.id
+        return jsonify({"status": "success", "data": result})
 
-    except Exception as e:
-        logger.error(f"Prediction error: {str(e)}", exc_info=True)
+    except Exception as exc:
+        db.session.rollback()
+        logger.error("Prediction error: %s", exc, exc_info=True)
         return jsonify({
             "status": "error",
-            "message": "Our system is currently busy. Please try again shortly."
+            "message": "Unable to complete symptom check right now. Please try again.",
         }), 500
 
-@app.route('/update_profile', methods=['POST'])
+
+@app.route("/api/symptoms")
+@login_required
+def api_symptoms():
+    return jsonify({"symptoms": triage_engine.available_symptoms()})
+
+
+@app.route("/api/metrics")
+@login_required
+def api_metrics():
+    return jsonify(triage_engine.metrics)
+
+
+@app.route("/api/history")
+@login_required
+def api_history():
+    rows = (
+        TriageHistory.query.filter_by(user_id=session["user_id"])
+        .order_by(TriageHistory.created_at.desc())
+        .limit(20)
+        .all()
+    )
+    return jsonify({
+        "history": [
+            {
+                "id": r.id,
+                "symptoms_input": r.symptoms_input,
+                "positive_symptoms": r.positive_symptoms,
+                "negated_symptoms": r.negated_symptoms,
+                "predicted_disease": r.predicted_disease,
+                "probability": r.probability,
+                "triage_urgency": r.triage_urgency,
+                "severity": r.severity,
+                "created_at": r.created_at.strftime("%Y-%m-%d %H:%M UTC") if r.created_at else "",
+            }
+            for r in rows
+        ]
+    })
+
+
+@app.route("/api/history/<int:entry_id>", methods=["DELETE"])
+@login_required
+def delete_history(entry_id: int):
+    entry = TriageHistory.query.filter_by(id=entry_id, user_id=session["user_id"]).first()
+    if not entry:
+        return jsonify({"status": "error", "message": "History entry not found."}), 404
+    db.session.delete(entry)
+    db.session.commit()
+    return jsonify({"status": "success"})
+
+
+@app.route("/update_profile", methods=["POST"])
 @login_required
 def update_profile():
-    try:
-        user = User.query.get(session['user_id'])
-        if not user:
-            return jsonify({"status": "error", "message": "Session expired"}), 401
-            
-        user.age = int(request.form.get('age', user.age))
-        user.height = int(request.form.get('height', user.height))
-        user.weight = int(request.form.get('weight', user.weight))
-        user.gender = request.form.get('gender', user.gender)
-        
-        db.session.commit()
-        return jsonify({
-            "status": "success", 
-            "message": "Profile updated successfully"
-        })
-        
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({
-            "status": "error", 
-            "message": f"Update failed: {str(e)}"
-        }), 400
+    user = db.session.get(User, session["user_id"])
+    if not user:
+        return jsonify({"status": "error", "message": "Session expired."}), 401
 
-@app.route('/update_medical_info', methods=['POST'])
+    form = ProfileUpdateForm(request.form)
+    if not form.validate():
+        first_err = next(iter(form.errors.values()))[0]
+        return jsonify({"status": "error", "message": first_err}), 400
+
+    try:
+        if form.full_name.data is not None and form.full_name.data.strip():
+            user.full_name = form.full_name.data.strip()
+        if form.email.data is not None and form.email.data.strip():
+            new_email = form.email.data.strip().lower()
+            existing = User.query.filter(User.email == new_email, User.id != user.id).first()
+            if existing:
+                return jsonify({"status": "error", "message": "Email already used by another account."}), 400
+            user.email = new_email
+        user.age = form.age.data
+        user.gender = form.gender.data
+        if form.height.data is not None:
+            user.height = form.height.data
+        if form.weight.data is not None:
+            user.weight = form.weight.data
+        user.profile_completed = True
+        db.session.commit()
+        return jsonify({"status": "success", "message": "Your profile details have been saved."})
+    except Exception as exc:
+        db.session.rollback()
+        logger.error("Profile update failed: %s", exc)
+        return jsonify({"status": "error", "message": "Profile update failed."}), 500
+
+
+@app.route("/update_medical_info", methods=["POST"])
 @login_required
 def update_medical_info():
-    try:
-        user = User.query.get(session['user_id'])
-        if not user:
-            return jsonify({"status": "error", "message": "Session expired"}), 401
-            
-        user.allergies = request.form.get('allergies', '')
-        user.medical_conditions = request.form.get('medical_conditions', '')
-        user.past_medications = request.form.get('past_medications', '')
-        
-        db.session.commit()
-        return jsonify({
-            "status": "success", 
-            "message": "Medical information updated successfully"
-        })
-        
-    except Exception as e:
-        db.session.rollback()
-        return jsonify({
-            "status": "error", 
-            "message": f"Update failed: {str(e)}"
-        }), 400
+    user = db.session.get(User, session["user_id"])
+    if not user:
+        return jsonify({"status": "error", "message": "Session expired."}), 401
 
-if __name__ == '__main__':
-    with app.app_context():
-        db.create_all()
-    app.run( debug=True ,host='0.0.0.0', port=5000, debug=True)
+    form = MedicalHistoryForm(request.form)
+    if not form.validate():
+        first_err = next(iter(form.errors.values()))[0]
+        return jsonify({"status": "error", "message": first_err}), 400
+
+    try:
+        user.allergies = (form.allergies.data or "").strip()
+        user.medical_conditions = (form.medical_conditions.data or "").strip()
+        user.past_medications = (form.past_medications.data or "").strip()
+        user.profile_completed = True
+        db.session.commit()
+        return jsonify({"status": "success", "message": "Your medical safety info has been saved."})
+    except Exception as exc:
+        db.session.rollback()
+        logger.error("Medical info update failed: %s", exc)
+        return jsonify({"status": "error", "message": "Medical info update failed."}), 500
+
+
+@app.route("/feedback", methods=["POST"])
+@login_required
+def submit_feedback():
+    payload = request.get_json(silent=True) or request.form
+    try:
+        rating = int(payload.get("rating", 0))
+    except (TypeError, ValueError):
+        rating = 0
+    message = str(payload.get("message", "")).strip()
+
+    if rating < 1 or rating > 5:
+        return jsonify({"status": "error", "message": "Please select a rating from 1 to 5 stars."}), 400
+    if not message:
+        return jsonify({"status": "error", "message": "Please enter a feedback message."}), 400
+
+    fb = Feedback(user_id=session["user_id"], rating=rating, message=message[:2000])
+    db.session.add(fb)
+    db.session.commit()
+    return jsonify({"status": "success", "message": "Thank you! Your feedback has been saved."})
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    debug_mode = os.environ.get("FLASK_DEBUG", "0") == "1"
+    default_host = "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1"
+    host = os.environ.get("HOST", default_host)
+    app.run(debug=debug_mode, host=host, port=port, threaded=True)
