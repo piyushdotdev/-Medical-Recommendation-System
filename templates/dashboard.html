@@ -35,6 +35,7 @@
             --shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
         }
         * { box-sizing: border-box; }
+        html, body { overflow-x: clip; }
         body {
             background: var(--bg);
             color: var(--text);
@@ -383,7 +384,17 @@
             transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1);
         }
         .radial-wrap { position: relative; width: 112px; height: 112px; flex-shrink: 0; }
+        .radial-wrap svg { width: 100%; height: 100%; display: block; }
         .radial-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .primary-match-info { min-width: 0; flex: 1; }
+        .symptom-search-input { max-width: 210px; }
+        .history-mobile-card {
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 12px 14px;
+            margin-bottom: 10px;
+        }
 
         .care-tabs .nav-link { border-radius: 12px; color: var(--muted); font-weight: 600; font-size: 0.9rem; }
         .care-tabs .nav-link.active { background: var(--teal); color: #ffffff; }
@@ -403,9 +414,66 @@
         .star-btn:hover { transform: scale(1.15); }
         .star-btn.active { color: #f59e0b; }
 
-        @media (max-width: 720px) {
-            .intake-hero { padding: 20px; }
-            .glass-card { padding: 18px; }
+        .nav-pills-wrap::-webkit-scrollbar,
+        #catPills::-webkit-scrollbar,
+        .care-tabs::-webkit-scrollbar { display: none; }
+
+        @media (max-width: 768px) {
+            .topbar { padding: 10px 14px; }
+            .topbar-inner { gap: 10px; }
+            .nav-pills-wrap {
+                order: 3;
+                width: 100%;
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+                border-radius: 14px;
+                padding: 4px;
+            }
+            .top-tab {
+                white-space: nowrap;
+                flex-shrink: 0;
+                font-size: 0.83rem;
+                padding: 6px 13px;
+            }
+            .page-shell { padding: 16px 12px 48px; }
+            .intake-hero { padding: 18px 14px; border-radius: 20px; margin-bottom: 16px; }
+            .glass-card { padding: 18px 14px; border-radius: 18px; margin-bottom: 14px; }
+            .symptom-search-input { max-width: 100%; width: 100%; }
+            #catPills {
+                width: 100%;
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+                padding-bottom: 2px;
+            }
+            .cat-pill { white-space: nowrap; flex-shrink: 0; }
+        }
+        @media (max-width: 576px) {
+            .intake-box { padding: 14px; border-radius: 16px; }
+            .intake-textarea { font-size: 16px; min-height: 78px; }
+            .form-control, .form-select { font-size: 16px; }
+            #triageActions { width: 100%; }
+            #triageActions #voiceBtn { white-space: nowrap; flex-shrink: 0; }
+            #triageActions #analyzeBtn { flex: 1; padding: 10px 14px; white-space: nowrap; }
+            .urgency-card { padding: 14px 15px; border-radius: 16px; align-items: flex-start; gap: 12px; }
+            .radial-wrap { width: 86px; height: 86px; }
+            #primaryPct { font-size: 1.15rem !important; }
+            #primaryTitle { font-size: 1.25rem; word-break: break-word; }
+            .dosage-callout { padding: 14px 14px; border-radius: 14px; }
+            #dosageHeroText { font-size: 1.06rem !important; line-height: 1.4; }
+            #applyFollowUpsBtn { width: 100%; padding: 9px 14px; }
+            .yn-pill { padding: 6px 14px; font-size: 0.82rem; }
+            .care-tabs {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: none;
+            }
+            .care-tabs .nav-link { white-space: nowrap; font-size: 0.84rem; padding: 7px 12px; }
+            .stat-val-mobile { font-size: clamp(1.15rem, 4.8vw, 1.65rem); }
         }
     </style>
 </head>
@@ -491,7 +559,7 @@
                             <button type="button" class="chip-btn" onclick="fillAndRun('High temperature, dry cough, shortness of breath, and chest pain for 3 days')">Fever &amp; cough</button>
                             <button type="button" class="chip-btn" onclick="fillAndRun('Always tired, peeing a lot, very thirsty, and blurry vision')">Fatigue &amp; thirst</button>
                         </div>
-                        <div class="d-flex gap-2">
+                        <div id="triageActions" class="d-flex gap-2">
                             <button type="button" id="voiceBtn" class="btn btn-outline-secondary rounded-4 px-3">🎤 Speak</button>
                             <button type="submit" id="analyzeBtn" class="btn btn-primary-grad">Check Symptoms →</button>
                         </div>
@@ -509,7 +577,7 @@
                         <button type="button" class="cat-pill" onclick="selectCat('skin', this)">Skin &amp; Joints</button>
                         <button type="button" class="cat-pill" onclick="selectCat('all', this)">All Symptoms</button>
                     </div>
-                    <input type="text" id="symptomFilter" class="form-control form-control-sm" style="max-width: 210px;" placeholder="Search symptoms...">
+                    <input type="text" id="symptomFilter" class="form-control form-control-sm symptom-search-input" placeholder="Search symptoms...">
                 </div>
                 <div id="symptomChipPool" class="d-flex flex-wrap gap-2" style="max-height: 92px; overflow-y: auto;"></div>
             </div>
@@ -583,7 +651,7 @@
                                 <span class="small" style="color: var(--muted); font-size: 0.72rem;">Match</span>
                             </div>
                         </div>
-                        <div>
+                        <div class="primary-match-info">
                             <div class="small fw-bold text-uppercase" style="color: var(--teal); letter-spacing: 0.04em;">Most Likely Match</div>
                             <h3 class="fw-bold mb-1" id="primaryTitle">-</h3>
                             <p class="small mb-0" style="color: var(--muted);" id="primaryShortDesc"></p>
@@ -746,11 +814,11 @@
                     <form id="profileForm" action="{{ url_for('update_profile') }}" method="POST">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <div class="row g-2 mb-2">
-                            <div class="col-6">
+                            <div class="col-12 col-sm-6">
                                 <label class="form-label small fw-semibold">Full Name</label>
                                 <input type="text" name="full_name" class="form-control" value="{{ user.full_name or '' }}">
                             </div>
-                            <div class="col-6">
+                            <div class="col-12 col-sm-6">
                                 <label class="form-label small fw-semibold">Email</label>
                                 <input type="email" name="email" class="form-control" value="{{ user.email or '' }}">
                             </div>
@@ -840,10 +908,10 @@
         </p>
 
         <div class="row g-3 mb-3">
-            <div class="col-md-3 col-6"><div class="glass-card mb-0 text-center"><div class="small" style="color:var(--muted);">Conditions</div><div class="h3 fw-bold mb-0">{{ metrics.get('dataset', {}).get('canonical_conditions', 48) }}</div></div></div>
-            <div class="col-md-3 col-6"><div class="glass-card mb-0 text-center"><div class="small" style="color:var(--muted);">Symptoms</div><div class="h3 fw-bold mb-0">{{ metrics.get('dataset', {}).get('canonical_symptoms', 135) }}</div></div></div>
-            <div class="col-md-3 col-6"><div class="glass-card mb-0 text-center"><div class="small" style="color:var(--muted);">Train / Test</div><div class="h3 fw-bold mb-0">{{ metrics.get('dataset', {}).get('train_samples', 0) }} / {{ metrics.get('dataset', {}).get('test_samples', 0) }}</div></div></div>
-            <div class="col-md-3 col-6"><div class="glass-card mb-0 text-center"><div class="small" style="color:var(--muted);">Calibrated Temp</div><div class="h3 fw-bold mb-0">{{ metrics.get('dl_architecture', {}).get('learned_temperature', '1.0') }}</div></div></div>
+            <div class="col-md-3 col-6"><div class="glass-card mb-0 text-center"><div class="small" style="color:var(--muted);">Conditions</div><div class="h3 fw-bold stat-val-mobile mb-0">{{ metrics.get('dataset', {}).get('canonical_conditions', 48) }}</div></div></div>
+            <div class="col-md-3 col-6"><div class="glass-card mb-0 text-center"><div class="small" style="color:var(--muted);">Symptoms</div><div class="h3 fw-bold stat-val-mobile mb-0">{{ metrics.get('dataset', {}).get('canonical_symptoms', 135) }}</div></div></div>
+            <div class="col-md-3 col-6"><div class="glass-card mb-0 text-center"><div class="small" style="color:var(--muted);">Train / Test</div><div class="h3 fw-bold stat-val-mobile mb-0">{{ metrics.get('dataset', {}).get('train_samples', 0) }} / {{ metrics.get('dataset', {}).get('test_samples', 0) }}</div></div></div>
+            <div class="col-md-3 col-6"><div class="glass-card mb-0 text-center"><div class="small" style="color:var(--muted);">Calibrated Temp</div><div class="h3 fw-bold stat-val-mobile mb-0">{{ metrics.get('dl_architecture', {}).get('learned_temperature', '1.0') }}</div></div></div>
         </div>
 
         <div class="glass-card">
@@ -1382,8 +1450,10 @@
                 wrap.textContent = 'No saved checks yet. Run a symptom check to keep a log here.';
                 return;
             }
+            const deskWrap = document.createElement('div');
+            deskWrap.className = 'table-responsive d-none d-md-block';
             const table = document.createElement('table');
-            table.className = 'table table-sm align-middle';
+            table.className = 'table table-sm align-middle mb-0';
             const thead = document.createElement('thead');
             const hRow = document.createElement('tr');
             ['Date', 'What You Shared', 'Top Match', 'Confidence', 'Urgency', ''].forEach(h => {
@@ -1395,6 +1465,9 @@
             table.appendChild(thead);
 
             const tbody = document.createElement('tbody');
+            const mobWrap = document.createElement('div');
+            mobWrap.className = 'd-md-none';
+
             rows.forEach(r => {
                 const tr = document.createElement('tr');
                 [r.created_at, r.symptoms_input, r.predicted_disease, `${Math.round(r.probability)}%`, r.triage_urgency.toUpperCase()].forEach(val => {
@@ -1414,10 +1487,51 @@
                 actTd.appendChild(delBtn);
                 tr.appendChild(actTd);
                 tbody.appendChild(tr);
+
+                const mCard = document.createElement('div');
+                mCard.className = 'history-mobile-card';
+                const mTop = document.createElement('div');
+                mTop.className = 'd-flex justify-content-between align-items-start gap-2 mb-1';
+                const mTitle = document.createElement('div');
+                mTitle.className = 'fw-bold small';
+                mTitle.textContent = `${r.predicted_disease} (${Math.round(r.probability)}%)`;
+                const mUrg = document.createElement('span');
+                mUrg.className = 'badge bg-secondary rounded-pill flex-shrink-0';
+                mUrg.textContent = r.triage_urgency.toUpperCase();
+                mTop.appendChild(mTitle);
+                mTop.appendChild(mUrg);
+
+                const mSym = document.createElement('div');
+                mSym.className = 'small mb-2';
+                mSym.style.color = 'var(--muted)';
+                mSym.textContent = r.symptoms_input;
+
+                const mFoot = document.createElement('div');
+                mFoot.className = 'd-flex justify-content-between align-items-center';
+                const mDate = document.createElement('span');
+                mDate.className = 'small';
+                mDate.style.color = 'var(--muted)';
+                mDate.textContent = r.created_at;
+                const mDel = document.createElement('button');
+                mDel.className = 'btn btn-outline-danger btn-sm rounded-pill py-0 px-2';
+                mDel.textContent = 'Remove';
+                mDel.onclick = async () => {
+                    await fetch(`/api/history/${r.id}`, { method: 'DELETE', headers: { 'X-CSRFToken': csrfToken } });
+                    loadHistory();
+                };
+                mFoot.appendChild(mDate);
+                mFoot.appendChild(mDel);
+
+                mCard.appendChild(mTop);
+                mCard.appendChild(mSym);
+                mCard.appendChild(mFoot);
+                mobWrap.appendChild(mCard);
             });
             table.appendChild(tbody);
+            deskWrap.appendChild(table);
             wrap.textContent = '';
-            wrap.appendChild(table);
+            wrap.appendChild(deskWrap);
+            wrap.appendChild(mobWrap);
         } catch (err) {
             wrap.textContent = 'Failed to load past checks.';
         }
